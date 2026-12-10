@@ -1,7 +1,7 @@
 {
   "name": "luma-music",
   "productName": "Luma Music",
-  "version": "0.4.42",
+  "version": "0.4.43-preview.1",
   "private": true,
   "description": "A quiet, local-first music player with DSD support.",
   "main": "electron/main.cjs",
@@ -55,7 +55,8 @@
       "output": "dist"
     },
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build/luma-icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -65,7 +66,9 @@
       "menuCategory": "Luma Music",
       "uninstallDisplayName": "Luma Music",
       "include": "build/installer.nsh",
-      "shortcutName": "Luma Music"
+      "shortcutName": "Luma Music",
+      "installerIcon": "build/luma-icon.ico",
+      "uninstallerIcon": "build/luma-icon.ico"
     }
   }
 }

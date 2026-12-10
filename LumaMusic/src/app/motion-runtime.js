@@ -19,7 +19,7 @@
 
   function transition(kind, update) {
     if (typeof update !== 'function') return undefined;
-    if (!motionAllowed() || typeof document.startViewTransition !== 'function') return update();
+    if (!motionAllowed() || typeof document.startViewTransition !== 'function') {activeTransition?.skipTransition?.();return update();}
     activeTransition?.skipTransition?.();
     document.documentElement.dataset.lumaTransition = kind;
     const transition = document.startViewTransition(update);
@@ -87,7 +87,7 @@
 
   function sharedElement(source, target, update, options = {}) {
     if (typeof update !== 'function') return undefined;
-    if (!source || !target || !motionAllowed()) return update();
+    if (!source || !target || !motionAllowed()) {activeSharedElement?.cancel?.();return update();}
     activeTransition?.skipTransition?.();
     const interruptedRect = activeSharedElement?.currentRect?.() || null;
     activeSharedElement?.cancel?.();
@@ -111,12 +111,14 @@
     overlay.style.cssText=`position:fixed;z-index:220;left:0;top:0;width:${end.width}px;height:${end.height}px;transform:translate3d(${start.left}px,${start.top}px,0) scale(${scaleX},${scaleY});transform-origin:0 0;border-radius:${style.borderRadius};background-color:${style.backgroundColor};background-image:${initialImage||'none'};background-position:center;background-repeat:no-repeat;background-size:cover;box-shadow:${targetStyle.boxShadow||'none'};pointer-events:none;will-change:transform,opacity,border-radius;backface-visibility:hidden;`;
     document.body.appendChild(overlay);target.style.opacity='0';update();
     document.documentElement.dataset.lumaTransition=options.kind||'shared';
-    let cancelled=false,frame=0,handoffFrame=0,handoffTimer=0,finished=false,waitingForHandoff=false,highResolutionReady=false;
-    let resolveAnimation=()=>{};
+    let cancelled=false,frame=0,handoffFrame=0,handoffTimer=0,coverDeadline=0,finished=false,waitingForHandoff=false,highResolutionReady=false;
+    let resolveAnimation=()=>{},disposePreload=()=>{};
     const finishedPromise=new Promise(resolve=>{resolveAnimation=resolve;});
     const release=()=>{if(activeSharedElement?.cancel===cancel)activeSharedElement=null;delete document.documentElement.dataset.lumaTransition;};
     const cleanup=value=>{
-      if(finished)return;finished=true;clearTimeout(handoffTimer);if(frame)cancelAnimationFrame(frame);if(handoffFrame)cancelAnimationFrame(handoffFrame);
+      if(finished)return;finished=true;clearTimeout(handoffTimer);clearTimeout(coverDeadline);
+      window.removeEventListener('resize',cancel);document.removeEventListener('visibilitychange',cancelIfHidden);disposePreload();
+      if(frame)cancelAnimationFrame(frame);if(handoffFrame)cancelAnimationFrame(handoffFrame);
       overlay.remove();target.style.opacity='';target.style.transition='';release();resolveAnimation(value);
     };
     const cancel=()=>{if(cancelled||finished){return false;}cancelled=true;cleanup(false);return true;};
@@ -124,31 +126,31 @@
       if(finished)return null;const rect=overlay.getBoundingClientRect();
       return{left:rect.left,top:rect.top,width:rect.width,height:rect.height};
     };
+    const cancelIfHidden=()=>{if(document.hidden)cancel();};
+    window.addEventListener('resize',cancel,{passive:true});
+    document.addEventListener('visibilitychange',cancelIfHidden);
     activeSharedElement={cancel,currentRect};
     const resolvedTargetImage=cssImage(getComputedStyle(target).backgroundImage);
     const backgroundUrl=value=>{const match=String(value||'').match(/^url\((['"]?)(.*?)\1\)$/);return match?.[2]||'';};
     if(!resolvedTargetImage||resolvedTargetImage===initialImage){
       highResolutionReady=true;
     }else{
-      const source=backgroundUrl(resolvedTargetImage),preload=new Image();
-      preload.decoding='async';
-      preload.addEventListener('load',()=>{
-        if(finished)return;
-        highResolutionReady=true;
-        if(waitingForHandoff)beginHandoff();
-      },{once:true});
-      preload.addEventListener('error',()=>{
-        if(finished)return;
-        highResolutionReady=true;
-        if(waitingForHandoff)beginHandoff();
-      },{once:true});
-      if(source)preload.src=source;
-      else highResolutionReady=true;
-      if(preload.complete)queueMicrotask(()=>{
+      const source=backgroundUrl(resolvedTargetImage),preload=options.targetPreload||new Image();
+      const ready=()=>{
         if(finished||highResolutionReady)return;
-        highResolutionReady=true;
+        clearTimeout(coverDeadline);highResolutionReady=true;
         if(waitingForHandoff)beginHandoff();
-      });
+      };
+      disposePreload=()=>{
+        preload.removeEventListener('load',ready);
+        preload.removeEventListener('error',ready);
+      };
+      preload.addEventListener('load',ready,{once:true});
+      preload.addEventListener('error',ready,{once:true});
+      if(source&&!options.targetPreload){preload.decoding='async';preload.src=source;}
+      if(preload.complete||!source)queueMicrotask(ready);
+      // Decode may stall in a remote library. Never leave the stage covered indefinitely.
+      coverDeadline=setTimeout(ready,900);
     }
     const response=Math.max(.28,Math.min(.62,Number(options.response)||.4)),omega=(Math.PI*2)/response;
     let progress=0,velocity=0,lastTime=performance.now();

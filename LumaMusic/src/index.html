@@ -70,8 +70,8 @@
     <div id="stage-empty" class="stage-empty"><strong>暂无封面</strong><span>当前歌曲没有可显示的高清封面。</span></div>
   </section>
 
-  <aside id="settings-panel" class="settings-panel" aria-hidden="true">
-    <div class="panel-head"><div><small>LUMA PREFERENCES</small><h2>播放与外观</h2></div><button id="settings-close" aria-label="关闭设置">×</button></div>
+  <aside id="settings-panel" class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-panel-title" aria-hidden="true" inert>
+    <div class="panel-head"><div><small>LUMA PREFERENCES</small><h2 id="settings-panel-title">播放与外观</h2></div><button id="settings-close" aria-label="关闭设置">×</button></div>
     <div class="settings-tabs" role="tablist" aria-label="设置分类">
       <button class="active" type="button" role="tab" aria-selected="true" data-settings-tab="appearance">外观</button>
       <button type="button" role="tab" aria-selected="false" data-settings-tab="playback">播放</button>
@@ -132,7 +132,7 @@
   </aside>
   <div id="scrim" class="scrim"></div>
 
-  <div id="queue-panel" class="queue-panel" role="dialog" aria-modal="true" aria-labelledby="queue-panel-title" aria-hidden="true"><div class="queue-head"><div><small id="queue-order-label">CURRENT ORDER</small><h3 id="queue-panel-title">播放队列</h3></div><div class="queue-head-actions"><button id="queue-locate-current" type="button" title="定位当前播放歌曲" aria-label="定位当前播放歌曲"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5" class="solid-dot"/></svg></button><button id="queue-close" type="button" aria-label="关闭播放队列">×</button></div></div><div id="queue-list"></div></div>
+  <div id="queue-panel" class="queue-panel" role="dialog" aria-modal="true" aria-labelledby="queue-panel-title" aria-hidden="true" inert><div class="queue-head"><div><small id="queue-order-label">CURRENT ORDER</small><h3 id="queue-panel-title">播放队列</h3></div><div class="queue-head-actions"><button id="queue-locate-current" type="button" title="定位当前播放歌曲" aria-label="定位当前播放歌曲"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5" class="solid-dot"/></svg></button><button id="queue-close" type="button" aria-label="关闭播放队列">×</button></div></div><div id="queue-list"></div></div>
 
   <div id="track-context-menu" class="track-context-menu" aria-hidden="true" role="menu">
     <button type="button" data-track-action="play-next" role="menuitem"><svg viewBox="0 0 24 24"><path d="m5 6 9 6-9 6zM16 6v12M19 8v8"/></svg><span>下一首播放</span></button>
@@ -161,7 +161,7 @@
         <button id="next" class="console-button" aria-label="下一首" title="下一首"><svg viewBox="0 0 24 24"><path class="transport-fill" d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
         <button id="mix-btn" class="console-button mix-button" type="button" title="智能过渡" aria-label="智能过渡" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 16h3l2.2-7 3.5 10 3.1-12 2.1 9H21"/><path class="mix-spark" d="M18 3v4M16 5h4"/></svg></button>
       </div>
-        <div class="console-timeline"><span id="time">0:00 / 0:00</span><div id="progress" class="progress"><div id="progress-fill"></div><div id="progress-knob"></div></div></div>
+        <div class="console-timeline"><span id="time">0:00 / 0:00</span><div id="progress" class="progress" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true" tabindex="-1"><div id="progress-fill"></div><div id="progress-knob"></div></div></div>
       </div>
       <div class="console-cluster console-modes">
         <span id="quality-badge" class="quality-badge">—</span>

@@ -21,7 +21,7 @@ async function loadLibrary(action='library') {
 }
 function filteredTracks(){
   let list=state.tracks.slice();
-  if(state.view==='albumDetail')list=list.filter(track=>track.album===state.albumFilter);
+  if(state.view==='albumDetail')list=list.filter(track=>track.album===state.albumFilter&&(state.albumArtistFilter===null||track.artist===state.albumArtistFilter));
   if(state.view==='artistDetail')list=list.filter(track=>track.artist===state.artistFilter);
   if(state.view==='recent')list.sort((a,b)=>b.addedAt-a.addedAt);
   const query=state.search.trim().toLocaleLowerCase();
@@ -71,7 +71,7 @@ function renderAlbums(){
   releaseCoverReferences(view,true);
   view.innerHTML=albums.length?albums.map(album=>{
     const playing=now?.album===album.name&&now?.artist===album.artist;
-    return `<article class="album-card${playing?' is-playing':''}" data-album="${esc(album.name)}" tabindex="0" role="button" ${playing?'aria-current="true" ':''}aria-label="打开专辑 ${esc(album.name)}"><div class="album-art" ${coverLazyAttrs(album,384)}>${coverInner(album)}<span class="album-open" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 8 7-8 7z"/></svg></span></div><strong>${esc(album.name)}</strong><span>${esc(album.artist)} · ${album.count} 首</span></article>`;
+    return `<article class="album-card${playing?' is-playing':''}" data-album="${esc(album.name)}" data-album-artist="${esc(album.artist)}" tabindex="0" role="button" ${playing?'aria-current="true" ':''}aria-label="打开专辑 ${esc(album.name)}"><div class="album-art" ${coverLazyAttrs(album,384)}>${coverInner(album)}<span class="album-open" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 8 7-8 7z"/></svg></span></div><strong>${esc(album.name)}</strong><span>${esc(album.artist)} · ${album.count} 首</span></article>`;
   }).join(''):'<div class="empty-state"><p>没有找到符合条件的专辑。</p></div>';
   observeLazyCovers(view);
 }

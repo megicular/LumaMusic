@@ -14,3 +14,11 @@ assert.match(library,/album-card\$\{playing\?/,'active album must be visibly mar
 const boot=read('src/app/bootstrap.js');
 assert.match(boot,/const playerCover=coverUrl\(track,96\)/,'small player artwork must not request a large resource');
 assert.match(boot,/stageCover&&document\.body\.classList\.contains\('stage-active'\)/,'high-resolution stage image is only preloaded while opening or showing stage');
+assert.match(html,/id="progress"[^>]+role="slider"/,'seek control must be exposed to keyboard and assistive tools');
+assert.match(boot,/function seekToPosition\(/,'pointer and keyboard controls must share the playback seek path');
+assert.match(library,/state\.albumArtistFilter/,'different artists with the same album name must not cross-load tracks');
+assert.match(boot,/cover',aspectRatio:stageCoverAspect,response:\.42,damping:1,targetPreload/,'stage-entry animation must reuse its existing image preload');
+assert.doesNotMatch(boot,/\$\('#now-cover'\)\.addEventListener\('(?:pointerenter|focus)',\(\)=>preloadStageCover/,'hover/focus must not load the stage image');
+const motion=read('src/app/motion-runtime.js');
+assert.match(motion,/addEventListener\('resize',cancel/,'window resize must clear the previous overlay geometry');
+assert.match(motion,/coverDeadline=setTimeout\(ready,900\)/,'a slow art decode must not leave the overlay stuck');

@@ -90,7 +90,8 @@ function setPlayIcon(playing) {
   window.liquidGlass?.setPlaybackActive?.(!!playing);window.luma?.memory?.setActivity?.({playing:!!playing});
   syncAudioCacheActivePaths();
 }
-function setNowPlaying(track, quality=track?.quality||'—') {
+function setNowPlaying(track, quality=track?.quality||'—', handoff=null) {
+  const previous=window.handoffVisual?.prepareMetadata(track?.id??null,!!handoff);
   $('#now-title').textContent=track?.title||'尚未播放'; $('#now-artist').textContent=track?.artist||'从音乐库选择一首歌'; $('#quality-badge').textContent=quality;
   const playerCover=coverUrl(track,96),stageCover=coverUrl(track,1024);
   $('#now-cover').style.backgroundImage=playerCover?`url("${playerCover}")`:''; $('#now-cover').innerHTML=coverInner(track);
@@ -98,6 +99,7 @@ function setNowPlaying(track, quality=track?.quality||'—') {
   $('#locate-current-btn').disabled=!track;
   $('#now-cover').disabled=!track;
   window.stageVisual?.setCover(stageCover,playerCover);
+  if(handoff)window.handoffVisual?.handoff(handoff,previous,playerCover);
 }
 async function ensureAudioGraph(media=audio) {
   try {
@@ -318,6 +320,7 @@ function updateProgress(){
   }
   progress.tabIndex=enabled?0:-1;progress.setAttribute('aria-disabled',String(!enabled));
   progress.setAttribute('aria-valuenow',String(Math.round(ratio*100)));
+  window.handoffVisual?.setProgress(current,total,ratio);
 }
 
 function setView(view,animate=true){

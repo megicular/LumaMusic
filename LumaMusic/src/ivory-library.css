@@ -227,29 +227,35 @@ body[data-theme="light"] .track-album, body[data-theme="light"] .track-row > .tr
 .track-row > .more { display: grid; place-items: center; }
 .track-row > .more svg { width: 15px; height: 15px; fill: currentColor; stroke: none; }
 
-/* The inline slider is always visible on wide windows; never keep a blur
- * surface alive underneath it. Keep AutoMix motion inside the icon. */
+/* No live glass or full-player highlight; animate one compact glow layer. */
 #player .volume-popover { backdrop-filter: none; -webkit-backdrop-filter: none; }
-#player .mix-button.is-mixing,
-#player .mix-button.is-mixing svg { animation: none; }
+#player .mix-button.is-mixing, #player .mix-button.is-mixing svg { animation: none; opacity: 1; }
 #player.automix-transition::after { content: none; }
-#player .mix-glyph-handoff { visibility: hidden; }
-
+#player #mix-btn { position: relative; }
+#player #mix-btn.is-mixing::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb),.45), 0 0 11px 2px rgba(var(--accent-rgb),.47), inset 0 0 8px rgba(var(--accent-rgb),.22);
+  opacity: .62;
+}
 @media (prefers-reduced-motion: no-preference) {
-  #player #mix-btn.is-mixing .mix-glyph-idle { visibility: hidden; }
-  #player #mix-btn.is-mixing .mix-glyph-handoff { visibility: visible; }
-  #player #mix-btn.is-mixing .mix-wave-primary { animation: luma-wave-join-primary 700ms cubic-bezier(.44,0,.30,1) 1 both; }
-  #player #mix-btn.is-mixing .mix-wave-secondary { animation: luma-wave-join-secondary 700ms cubic-bezier(.44,0,.30,1) 1 both; }
+  #player #mix-btn.is-mixing::before { animation: luma-handoff-glow 2.05s ease-in-out infinite; }
 }
-@keyframes luma-wave-join-primary {
-  0%, 14% { transform: translateY(-5.5px); }
-  to { transform: translateY(0); }
-}
-@keyframes luma-wave-join-secondary {
-  0%, 14% { transform: translateY(5.5px); opacity: .9; }
-  72% { opacity: .78; }
-  to { transform: translateY(0); opacity: 0; }
-}
+@keyframes luma-handoff-glow { 0%,100% { opacity: .27; } 50% { opacity: .94; } }
+
+#player { --handoff-ink-played: #caa770; --handoff-ink-unplayed: #514839; --handoff-ink-bead: #dfbd86; --handoff-ink-ring: #f1d8b3; }
+body[data-theme="light"] #player { --handoff-ink-played: #2b2a26; --handoff-ink-unplayed: #dbd7ce; --handoff-ink-bead: #c49b59; --handoff-ink-ring: #fff8e6; }
+#handoff-rail { display: none; position: absolute; left: 0; top: 50%; width: 100%; height: 24px; transform: translateY(-50%); overflow: visible; pointer-events: none; }
+.handoff-ink-played { stop-color: var(--handoff-ink-played); }
+.handoff-ink-unplayed { stop-color: var(--handoff-ink-unplayed); }
+#handoff-bead { fill: var(--handoff-ink-bead); stroke: var(--handoff-ink-ring); }
+#player #progress.handoff-wave-active { background: transparent; overflow: visible; }
+#player .handoff-wave-active :is(#progress-knob,#progress-fill) { visibility: hidden; }
+.handoff-wave-active #handoff-rail { display: block; }
+#player #now-cover { position: relative; overflow: hidden; }
+.handoff-old-cover { position: absolute; inset: 0; pointer-events: none; background-size: cover; background-position: center; }
+.now-copy-slot { min-width: 0; position: relative; }
+.handoff-old-copy { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#player .now-meta .handoff-old-copy span { font-size: clamp(11px,.86vw,15px); margin-top: 3px; color: var(--text-secondary); }
 
 /* Same surface hierarchy as the ivory theme, without the legacy blue glass. */
 body[data-theme="dark"] {

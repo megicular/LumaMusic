@@ -36,5 +36,13 @@ assert.ok(foldButton,'fold control must exist');
 assert.equal(foldButton[1].replace(/<[^>]*>/g,'').trim(),'','fold control is icon-only');
 const ivory=read('src/ivory-library.css');
 assert.match(ivory,/@media \(prefers-reduced-motion: no-preference\)/);
-assert.match(ivory,/#mix-btn\.is-mixing \.mix-wave-primary[^}]+700ms[^}]+ 1 both/);
-assert.match(ivory,/#mix-btn\.is-mixing \.mix-wave-secondary[^}]+700ms[^}]+ 1 both/);
+
+assert.match(html,/id="handoff-rail"/,'render the AutoMix transition in the existing seek rail');
+assert.match(html,/src="features\/automix\/handoff-visual\.js"/);
+const automix=read('src/features/automix/runtime.js');
+assert.match(automix,/handoffVisual\?\.setOutgoing/,'glow/rail visual must receive real active state');
+assert.match(automix,/setNowPlaying\(prepared\.track,quality,\{recipe:prepared\.recipe,position:continuationPosition\}\)/);
+assert.match(automix,/setNowPlaying\(prepared\.track,quality,\{recipe:prepared\.recipe,position:state\.pcmPosition\}\)/);
+
+assert.match(ivory,/#mix-btn\.is-mixing::before/,'only the transition button may glow');
+assert.doesNotMatch(html,/mix-wave-secondary/,'remove the rejected two-wave button glyph');

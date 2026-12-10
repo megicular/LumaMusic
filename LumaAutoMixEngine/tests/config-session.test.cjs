@@ -1,0 +1,34 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {createConfigSession}=require('../src/config/session.cjs');
+
+(async()=>{
+  const changes=[];
+  const first=createConfigSession({clientId:'player-one',initialConfig:{matchWindowSeconds:12,transitionLoudnessPercent:120},revision:4,onChange:(record,reason)=>changes.push({record,reason})});
+  const initial=await first.load();
+  assert.equal(initial.persistence,'host');
+  assert.equal(initial.revision,4);
+  assert.equal(initial.values.matchWindowSeconds,12);
+  assert.equal(initial.values.analysisCacheLimitMb,512);
+  assert.equal(Object.hasOwn(initial.values,'transitionLoudnessPercent'),false);
+  const updated=await first.update({matchWindowSeconds:5,analysisCacheLimitMb:1024});
+  assert.equal(updated.values.fallbackDurationSeconds,5);
+  assert.equal(updated.revision,5);
+  assert.equal(changes.at(-1).reason,'update');
+  const replacement=await first.replace({...updated.values,matchWindowSeconds:60,maxRateShiftPercent:40},20);
+  assert.equal(replacement.revision,20);
+  assert.equal(replacement.values.matchWindowSeconds,60);
+  assert.equal(replacement.values.maxRateShiftPercent,40);
+  const preset=await first.exportPreset();
+  const imported=await first.importPreset({...preset,values:{...preset.values,maxRateShiftPercent:19}});
+  assert.equal(imported.values.maxRateShiftPercent,19);
+  const reset=await first.reset();
+  assert.equal(reset.values.matchWindowSeconds,20);
+  assert.equal(reset.values.analysisCacheLimitMb,512);
+  const isolated=await createConfigSession({clientId:'player-one'}).load();
+  assert.equal(isolated.revision,0,'engine sessions must not persist settings by clientId');
+  assert.equal(isolated.values.maxRateShiftPercent,15);
+  await assert.rejects(()=>first.update({matchWindowSeconds:61}),error=>error.code==='INVALID_CONFIG');
+  await assert.rejects(()=>first.update({maxRateShiftPercent:41}),error=>error.code==='INVALID_CONFIG');
+  console.log('AutoMix host-managed configuration session tests passed');
+})().catch(error=>{console.error(error);process.exitCode=1;});

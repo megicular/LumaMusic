@@ -1,0 +1,22 @@
+'use strict';
+
+const {AutomixEngine,VERSION:ALGORITHM_VERSION}=require('./planner.js');
+const {ENGINE_VERSION,PROTOCOL_VERSION,CONFIG_SCHEMA_VERSION}=require('../constants.cjs');
+const {validateConfig,toPlannerOptions}=require('../config/schema.js');
+const {TRANSITION_RECIPE_VERSION,TRANSITION_EXECUTOR_CONTRACT_VERSION,rateAt,assertTransitionRecipe}=require('./executor-contract.cjs');
+
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,Number(value)||0));
+function trackFormat(track){const format=track?.format||{},quality=String(track?.quality||''),rate=quality.match(/([\d.]+)\s*kHz/i),bits=quality.match(/(\d+)\s*-?bit/i);return{codec:String(format.codec||track?.codec||''),sampleRate:Number(format.sampleRate||track?.sampleRate)||(rate?Math.round(Number(rate[1])*1000):0),bitsPerSample:Number(format.bitsPerSample||track?.bitsPerSample)||(bits?Number(bits[1]):0),isDsd:!!(format.isDsd??track?.isDsd)};}
+function detectFormatMismatch(outgoingTrack,incomingTrack){const outgoing=trackFormat(outgoingTrack),incoming=trackFormat(incomingTrack),sampleRate=!!(outgoing.sampleRate&&incoming.sampleRate&&outgoing.sampleRate!==incoming.sampleRate),bitDepth=!!(outgoing.bitsPerSample&&incoming.bitsPerSample&&outgoing.bitsPerSample!==incoming.bitsPerSample);return{mismatch:sampleRate||bitDepth,sampleRate,bitDepth,outgoing,incoming};}
+function limiterRecipe(mismatch){return mismatch?{thresholdDb:-.9,ratio:4,kneeDb:1,attackSeconds:.008,releaseSeconds:.16}:{thresholdDb:-.45,ratio:3,kneeDb:1,attackSeconds:.008,releaseSeconds:.16};}
+function rateCurve(plan,points=256,deck='incoming'){points=Math.max(16,Math.min(4096,Math.round(points)||256));const duration=Math.max(.1,Number(plan?.duration)||1),values=[];for(let index=0;index<points;index++)values.push(rateAt(plan,index/(points-1)*duration,deck));values[0]=1;values[values.length-1]=1;return values;}
+function renderCurves(plan,points=256){const planner=new AutomixEngine(),curves=planner.createGainCurves(plan,points);return{points:curves.fadeOut.length,fadeOut:Array.from(curves.fadeOut),fadeIn:Array.from(curves.fadeIn),playbackRate:rateCurve(plan,curves.fadeOut.length),outgoingPlaybackRate:rateCurve(plan,curves.fadeOut.length,'outgoing')};}
+function createTransitionRecipe(input={}){
+  const config=validateConfig(input.config||{}),planner=new AutomixEngine(toPlannerOptions(config)),formatTransition=detectFormatMismatch(input.outgoingTrack,input.incomingTrack),plan=planner.plan({currentMap:input.outgoingAnalysis?.map,nextMap:input.incomingAnalysis?.map,currentProfile:input.outgoingAnalysis?.profile,nextProfile:input.incomingAnalysis?.profile,currentDuration:Number(input.outgoingTrack?.duration)||Number(input.outgoingAnalysis?.profile?.duration)||0});
+  plan.transitionHeadroom=Math.min(plan.transitionHeadroom||.9,formatTransition.mismatch?config.formatMismatchHeadroomPercent/100:.9);plan.formatTransition=formatTransition;plan.vocalProtection=config.vocalProtectionPercent/100;
+  const curves=renderCurves(plan,input.points||256),label=plan.kind==='crossfade'?'淡入淡出':'智能过渡',description=planner.describe(plan);
+  const recipe={recipeVersion:TRANSITION_RECIPE_VERSION,executorContractVersion:TRANSITION_EXECUTOR_CONTRACT_VERSION,engineVersion:ENGINE_VERSION,algorithmVersion:ALGORITHM_VERSION,protocolVersion:PROTOCOL_VERSION,configSchemaVersion:CONFIG_SCHEMA_VERSION,configRevision:Number(input.configRevision)||0,outgoingId:String(input.outgoingTrack?.id||''),incomingId:String(input.incomingTrack?.id||''),kind:plan.kind,label,description,confidence:Number(plan.confidence)||0,confidenceBreakdown:plan.confidenceBreakdown||null,decision:plan.decisionTrace||null,startAt:plan.startAt,duration:plan.duration,outgoingDuration:plan.outgoingDuration,incomingDuration:plan.incomingDuration,incomingSourceDuration:plan.incomingSourceDuration,outgoingDelay:plan.outgoingDelay,incomingDelay:plan.incomingDelay,cueOut:plan.cueOut,cueIn:plan.cueIn,introOffset:plan.introOffset||0,playbackRate:plan.playbackRate||1,outgoingPlaybackRate:plan.outgoingPlaybackRate||1,maxPlaybackRateShift:plan.maxPlaybackRateShift,rateEnvelope:{...plan.rateEnvelope},pitchPreservation:{enabled:true,required:plan.kind==='beatmatch',mode:'time-stretch'},smartTrim:plan.smartTrim||{enabled:false},loudness:plan.loudness||null,transitionHeadroom:plan.transitionHeadroom,formatTransition,limiter:limiterRecipe(formatTransition.mismatch),curves,plan};
+  return assertTransitionRecipe(recipe);
+}
+
+module.exports={createTransitionRecipe,renderCurves,detectFormatMismatch,trackFormat,limiterRecipe,rateCurve};

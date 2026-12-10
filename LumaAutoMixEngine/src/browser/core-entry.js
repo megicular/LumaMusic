@@ -1,0 +1,11 @@
+'use strict';
+const planner=require('../core/planner.js');
+const policy=require('../core/policy.js');
+const settings=require('../config/schema.js');
+const recipe=require('../core/recipe.cjs');
+const executorContract=require('../core/executor-contract.cjs');
+const realtime=require('../web/realtime-beat-engine.js');
+const constants=require('../constants.cjs');
+const api={...constants,...planner,policy,settings,...recipe,...executorContract,realtime};
+globalThis.LumaAutoMixEngine=api;globalThis.LumaAutomix=planner;globalThis.LumaAutomixPolicy=policy;globalThis.LumaAutoMixSettings=settings;globalThis.TheAudioBeatEngine=realtime;
+module.exports=api;

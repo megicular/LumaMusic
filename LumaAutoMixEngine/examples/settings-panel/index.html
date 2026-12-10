@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Luma AutoMix 设置面板</title><style>body{margin:0;background:#11151a;color:#edf7f4;font-family:system-ui}.shell{width:min(440px,calc(100% - 32px));margin:32px auto;padding:22px;border:1px solid #ffffff16;border-radius:18px;background:#ffffff08;--accent:#72e6cf}</style></head>
+<body><main class="shell" id="panel"></main><script src="../../dist/browser/settings-panel.umd.js"></script><script>(async()=>{const ui=globalThis.LumaAutoMixSettingsUI,storage=ui.createLocalStorageAdapter(localStorage,'luma-automix-panel-demo'),client=ui.createHostSettingsClient(storage,{onApply:record=>console.info('Host applies AutoMix config',record.values)});await client.getConfig();await ui.mountSettingsPanel(document.getElementById('panel'),client);})().catch(console.error);</script></body>
+</html>

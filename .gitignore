@@ -1,0 +1,8 @@
+node_modules/
+.pnpm-store/
+/LumaMusic/dist/
+/LumaMusic/portable/
+/LumaMusic/native/LumaDsdBridge.build.exe
+/LumaMusic/vendor/*.tgz
+!/LumaMusic/vendor/luma-automix-engine-1.5.0.tgz
+/LumaAutoMixEngine/*.tgz

@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict');
+const policy=require('../src/core/policy.js');
+const pcm={id:'pcm',isDsd:false},dsd={id:'dsd',isDsd:true};
+assert.equal(policy.supportsTrack(dsd,'exclusive'),false);
+assert.equal(policy.supportsTrack(dsd,'shared'),true);
+assert.equal(policy.canPrepare({current:dsd,next:pcm,dsdMode:'exclusive',dsdActive:true,dsdShared:false}),false);
+assert.equal(policy.canPrepare({current:dsd,next:pcm,dsdMode:'shared',dsdActive:false,dsdShared:true}),true);
+assert.equal(policy.canPrepare({current:pcm,next:dsd,dsdMode:'shared',dsdActive:false,dsdShared:false}),true);
+assert.deepEqual(policy.analysisOptions(dsd,'shared'),{allowDsd:true,transport:'shared-pcm'});
+console.log('AutoMix DSD boundary policy tests passed');

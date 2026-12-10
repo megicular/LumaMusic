@@ -1,0 +1,446 @@
+{
+  "date": "2026-10-03",
+  "timezone": "Asia/Hong_Kong",
+  "playerVersion": "0.4.42",
+  "engineVersion": "1.5.0",
+  "metric": "Sum of application-reported process working sets in MB; not Task Manager private working set",
+  "cases": {
+    "memory-regression": {
+      "passed": false,
+      "gpuGrowthMb": 426,
+      "samples": [
+        {
+          "phase": "startup",
+          "totalMb": 439.1,
+          "processes": [
+            {
+              "type": "Browser",
+              "workingSetMb": 161.8
+            },
+            {
+              "type": "GPU",
+              "workingSetMb": 119.2
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 53.5
+            },
+            {
+              "type": "Tab",
+              "workingSetMb": 104.6
+            }
+          ],
+          "renderer": {
+            "heap": 10000000,
+            "heapTotal": 11200000,
+            "dpr": 1,
+            "width": 1280,
+            "height": 800,
+            "tracks": 1201,
+            "pcm": false,
+            "audioContext": false,
+            "stage": false,
+            "glass": {
+              "active": true,
+              "playing": false,
+              "transition": false,
+              "gpu": true,
+              "fps": 12,
+              "dprCap": 1
+            },
+            "analysisEntries": 0
+          }
+        },
+        {
+          "phase": "silent-media-anchor-only",
+          "totalMb": 952.8,
+          "processes": [
+            {
+              "type": "Browser",
+              "workingSetMb": 162.5
+            },
+            {
+              "type": "GPU",
+              "workingSetMb": 545.2
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 53.5
+            },
+            {
+              "type": "Tab",
+              "workingSetMb": 108
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 83.6
+            }
+          ],
+          "renderer": {
+            "heap": 10000000,
+            "heapTotal": 11200000,
+            "dpr": 1,
+            "width": 1280,
+            "height": 800,
+            "tracks": 1201,
+            "pcm": false,
+            "audioContext": false,
+            "stage": false,
+            "glass": {
+              "active": true,
+              "playing": false,
+              "transition": false,
+              "gpu": true,
+              "fps": 12,
+              "dprCap": 1
+            },
+            "analysisEntries": 0
+          }
+        }
+      ]
+    },
+    "encoder-disabled": {
+      "passed": true,
+      "gpuGrowthMb": 0.3,
+      "samples": [
+        {
+          "phase": "startup",
+          "totalMb": 432,
+          "processes": [
+            {
+              "type": "Browser",
+              "workingSetMb": 158.8
+            },
+            {
+              "type": "GPU",
+              "workingSetMb": 117.8
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 53.4
+            },
+            {
+              "type": "Tab",
+              "workingSetMb": 102
+            }
+          ],
+          "renderer": {
+            "heap": 10000000,
+            "heapTotal": 11200000,
+            "dpr": 1,
+            "width": 1280,
+            "height": 800,
+            "tracks": 1201,
+            "pcm": false,
+            "audioContext": false,
+            "stage": false,
+            "glass": {
+              "active": true,
+              "playing": false,
+              "transition": false,
+              "gpu": true,
+              "fps": 12,
+              "dprCap": 1
+            },
+            "analysisEntries": 0
+          }
+        },
+        {
+          "phase": "silent-media-anchor-only",
+          "totalMb": 520.1,
+          "processes": [
+            {
+              "type": "Browser",
+              "workingSetMb": 159.6
+            },
+            {
+              "type": "GPU",
+              "workingSetMb": 118.1
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 53.4
+            },
+            {
+              "type": "Tab",
+              "workingSetMb": 105.4
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 83.6
+            }
+          ],
+          "renderer": {
+            "heap": 10000000,
+            "heapTotal": 11200000,
+            "dpr": 1,
+            "width": 1280,
+            "height": 800,
+            "tracks": 1201,
+            "pcm": false,
+            "audioContext": false,
+            "stage": false,
+            "glass": {
+              "active": true,
+              "playing": false,
+              "transition": false,
+              "gpu": true,
+              "fps": 12,
+              "dprCap": 1
+            },
+            "analysisEntries": 0
+          }
+        }
+      ]
+    },
+    "fixed": {
+      "passed": true,
+      "gpuGrowthMb": 0.6,
+      "samples": [
+        {
+          "phase": "startup",
+          "totalMb": 428.8,
+          "processes": [
+            {
+              "type": "Browser",
+              "workingSetMb": 156.1
+            },
+            {
+              "type": "GPU",
+              "workingSetMb": 117.2
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 53.4
+            },
+            {
+              "type": "Tab",
+              "workingSetMb": 102.1
+            }
+          ],
+          "renderer": {
+            "heap": 10000000,
+            "heapTotal": 11200000,
+            "dpr": 1,
+            "width": 1280,
+            "height": 800,
+            "tracks": 1201,
+            "pcm": false,
+            "audioContext": false,
+            "stage": false,
+            "glass": {
+              "active": true,
+              "playing": false,
+              "transition": false,
+              "gpu": true,
+              "fps": 12,
+              "dprCap": 1
+            },
+            "analysisEntries": 0
+          }
+        },
+        {
+          "phase": "playback-no-automix",
+          "totalMb": 568.4,
+          "processes": [
+            {
+              "type": "Browser",
+              "workingSetMb": 159.2
+            },
+            {
+              "type": "GPU",
+              "workingSetMb": 118.1
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 53.4
+            },
+            {
+              "type": "Tab",
+              "workingSetMb": 112.4
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 83.6
+            },
+            {
+              "type": "PCM Bridge",
+              "workingSetMb": 41.7
+            }
+          ],
+          "renderer": {
+            "heap": 10000000,
+            "heapTotal": 11200000,
+            "dpr": 1,
+            "width": 1280,
+            "height": 800,
+            "tracks": 1201,
+            "pcm": true,
+            "audioContext": false,
+            "stage": false,
+            "glass": {
+              "active": true,
+              "playing": true,
+              "transition": false,
+              "gpu": true,
+              "fps": 60,
+              "dprCap": 1
+            },
+            "analysisEntries": 1
+          }
+        },
+        {
+          "phase": "playback-automix",
+          "totalMb": 575.9,
+          "processes": [
+            {
+              "type": "Browser",
+              "workingSetMb": 161.7
+            },
+            {
+              "type": "GPU",
+              "workingSetMb": 118.2
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 53.4
+            },
+            {
+              "type": "Tab",
+              "workingSetMb": 116.5
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 83.6
+            },
+            {
+              "type": "PCM Bridge",
+              "workingSetMb": 42.5
+            }
+          ],
+          "renderer": {
+            "heap": 10000000,
+            "heapTotal": 11200000,
+            "dpr": 1,
+            "width": 1280,
+            "height": 800,
+            "tracks": 1201,
+            "pcm": true,
+            "audioContext": false,
+            "stage": false,
+            "glass": {
+              "active": true,
+              "playing": true,
+              "transition": false,
+              "gpu": true,
+              "fps": 60,
+              "dprCap": 1
+            },
+            "analysisEntries": 5
+          }
+        },
+        {
+          "phase": "automix-armed",
+          "totalMb": 580.9,
+          "processes": [
+            {
+              "type": "Browser",
+              "workingSetMb": 163.7
+            },
+            {
+              "type": "GPU",
+              "workingSetMb": 118.2
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 53.4
+            },
+            {
+              "type": "Tab",
+              "workingSetMb": 111.9
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 83.6
+            },
+            {
+              "type": "PCM Bridge",
+              "workingSetMb": 50.1
+            }
+          ],
+          "renderer": {
+            "heap": 10000000,
+            "heapTotal": 11200000,
+            "dpr": 1,
+            "width": 1280,
+            "height": 800,
+            "tracks": 1201,
+            "pcm": true,
+            "audioContext": false,
+            "stage": false,
+            "glass": {
+              "active": true,
+              "playing": true,
+              "transition": false,
+              "gpu": true,
+              "fps": 60,
+              "dprCap": 1
+            },
+            "analysisEntries": 2
+          }
+        },
+        {
+          "phase": "stopped",
+          "totalMb": 530.7,
+          "processes": [
+            {
+              "type": "Browser",
+              "workingSetMb": 163.8
+            },
+            {
+              "type": "GPU",
+              "workingSetMb": 117.8
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 53.4
+            },
+            {
+              "type": "Tab",
+              "workingSetMb": 112.1
+            },
+            {
+              "type": "Utility",
+              "workingSetMb": 83.6
+            }
+          ],
+          "renderer": {
+            "heap": 10000000,
+            "heapTotal": 11200000,
+            "dpr": 1,
+            "width": 1280,
+            "height": 800,
+            "tracks": 1201,
+            "pcm": true,
+            "audioContext": false,
+            "stage": false,
+            "glass": {
+              "active": true,
+              "playing": true,
+              "transition": false,
+              "gpu": true,
+              "fps": 24,
+              "dprCap": 1
+            },
+            "analysisEntries": 2
+          }
+        }
+      ]
+    }
+  },
+  "additionalEncoderModules": [
+    "amdh264enc64.dll",
+    "amdav1enc64.dll",
+    "amdh265enc64.dll"
+  ]
+}

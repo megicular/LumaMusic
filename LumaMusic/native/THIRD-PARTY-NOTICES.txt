@@ -1,0 +1,8 @@
+NAudio 1.10.0
+Copyright (c) Mark Heath & contributors
+Licensed under the MIT License.
+https://github.com/naudio/NAudio
+
+The DSF/DFF parsing and DoP packing were cross-checked against the MIT-licensed
+autch/kpidsd reference implementation and the DoP 1.1 framing specification.
+https://github.com/autch/kpidsd

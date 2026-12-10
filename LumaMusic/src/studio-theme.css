@@ -664,3 +664,51 @@ body[data-bar-style="light-glass"] .queue-panel { backdrop-filter: none; -webkit
     animation: none !important;
   }
 }
+
+/* One vector family, with optical sizes per control tier. No icon/font downloads. */
+:root {
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", var(--font-ui);
+}
+.app-shell h1, .titlebar-name, .panel-head h2, .queue-head h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.page-head h1 { line-height: 1.12; letter-spacing: -.025em; }
+body .titlebar-name { font-size: 21px; letter-spacing: -.035em; }
+.titlebar .brand-mark {
+  display: flex; align-items: center; justify-content: center;
+  flex: 0 0 28px; width: 28px; height: 28px; gap: 2.5px;
+  border-radius: 8px; background: rgba(var(--accent-rgb),.12);
+}
+.titlebar .brand-mark span { width: 2.5px; }
+.titlebar .brand-mark span:nth-child(1) { height: 7px; }
+.titlebar .brand-mark span:nth-child(2) { height: 15px; }
+.titlebar .brand-mark span:nth-child(3) { height: 10px; }
+.window-actions button { display: inline-grid; place-items: center; }
+.window-actions [data-window] svg {
+  width: 15px; height: 15px; fill: none; stroke: currentColor;
+  stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+}
+body .window-actions [data-window] { color: var(--text-secondary); }
+body .window-actions [data-window]:hover { color: #fff; }
+.sidebar .nav-item svg, .head-actions svg, #player .console-button:not(.play) svg {
+  width: 19px; height: 19px; fill: none; stroke: currentColor;
+  stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+}
+#player #prev svg, #player #next svg { width: 19px; height: 19px; }
+#player #play-icon { width: 23px; height: 23px; fill: currentColor; stroke: none; }
+#play-icon[data-playing="true"] .icon-play,
+#play-icon:not([data-playing="true"]) .icon-pause { display: none; }
+#add-folder-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#add-folder-btn svg { flex: 0 0 19px; }
+#add-folder-btn .folder-button-label { font: inherit; color: inherit; }
+.album-card > strong, #player .now-meta strong, .track-title { font-weight: 650; letter-spacing: -.012em; }
+.album-card > span, #player .now-meta span, .track-artist { line-height: 1.45; }
+#player #time { font-family: var(--font-ui); font-size: 11px; font-variant-numeric: tabular-nums; }
+#player .quality-badge { font-variant-numeric: tabular-nums; font-weight: 600; }
+@media(max-width: 980px) {
+  #add-folder-btn .folder-button-label { display: none; }
+}
+
+.titlebar .brand-mark { margin-inline-end: 8px; }

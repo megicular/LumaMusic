@@ -105,7 +105,7 @@ function updateMediaMetadata(track){
 }
 function updateMediaPlaybackState(playing){if(!('mediaSession'in navigator))return;try{navigator.mediaSession.playbackState=playing?'playing':'paused';}catch{}}
 function setPlayIcon(playing) {
-  $('#play-icon').innerHTML=playing?'<path d="M8 6h3v12H8zM14 6h3v12h-3z"/>':'<path d="m8 5 11 7-11 7z"/>';
+  $('#play-icon').dataset.playing=String(!!playing);
   $('#play').setAttribute('aria-label',playing?'暂停':'播放');
   updateMediaPlaybackState(playing);
   if(playing)void ensureMediaSessionAnchor();

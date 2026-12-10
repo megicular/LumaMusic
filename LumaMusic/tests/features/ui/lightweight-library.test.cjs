@@ -22,3 +22,8 @@ assert.doesNotMatch(boot,/\$\('#now-cover'\)\.addEventListener\('(?:pointerenter
 const motion=read('src/app/motion-runtime.js');
 assert.match(motion,/addEventListener\('resize',cancel/,'window resize must clear the previous overlay geometry');
 assert.match(motion,/coverDeadline=setTimeout\(ready,900\)/,'a slow art decode must not leave the overlay stuck');
+for(const control of ['minimize','maximize','close']){
+  assert.match(html,new RegExp('data-window="'+control+'"[^>]*><svg[^>]*aria-hidden="true"'),control+' should use a decorative vector icon and keep its button label');
+}
+assert.match(html,/id="play-icon"[^>]*>[\s\S]*?class="icon-play"[\s\S]*?class="icon-pause"/,'use persistent transport icons, not replacement HTML');
+assert.doesNotMatch(read('src/studio-theme.css'),/@font-face|https?:\/\//,'no bundled or remote font for this visual layer');

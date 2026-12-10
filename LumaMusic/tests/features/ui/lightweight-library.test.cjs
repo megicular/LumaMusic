@@ -27,3 +27,7 @@ assert.match(read('src/studio-theme.css'),/white-space: normal; overflow: visibl
 
 assert.match(html,/id="sidebar-toggle"[^>]*aria-controls="library-nav"/);
 assert.match(boot,/localStorage.setItem\('luma-sidebar',sidebarPreference\)/);
+assert.doesNotMatch(html, /class="sidebar-brand">(?:(?!<nav)[\s\S])*?id="sidebar-toggle"/,
+  'sidebar toggle must not share the narrow brand row');
+assert.match(html, /class="sidebar-bottom">(?:(?!<\/aside>)[\s\S])*?id="sidebar-toggle"/,
+  'sidebar toggle belongs below the settings and theme controls');

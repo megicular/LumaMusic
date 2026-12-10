@@ -14,7 +14,6 @@ const required=[
   'src/features/automix/runtime.js',
   'src/features/dsd/runtime.js',
   'src/features/library/runtime.js',
-  'src/features/player-bar/liquid-glass.js',
   'src/features/media-controls/runtime.js',
   'src/features/visual-stage/stage-visual.js',
   'electron/features/automix/qa-runner.cjs',

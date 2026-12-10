@@ -51,13 +51,27 @@ function preloadStageCover(value=stageCoverPending){
   if(!value){stageCoverPreload=null;stageCoverAspect=1;return null;}
   if(stageCoverPreload?._lumaSource===value)return stageCoverPreload;
   const preload=new Image();preload.decoding='async';preload._lumaSource=value;
-  preload.addEventListener('load',()=>{if(stageCoverPending===value&&preload.naturalWidth>0&&preload.naturalHeight>0)stageCoverAspect=preload.naturalWidth/preload.naturalHeight;},{once:true});
+  preload.addEventListener('load',()=>{if(stageCoverPending!==value||!preload.naturalWidth||!preload.naturalHeight)return;
+    stageCoverAspect=preload.naturalWidth/preload.naturalHeight;
+    // Sample once, only when requested. A tainted image keeps the neutral fallback.
+    const swatch=document.createElement('canvas');swatch.width=swatch.height=8;
+    try{
+      const ctx=swatch.getContext('2d',{willReadFrequently:true});
+      ctx.drawImage(preload,0,0,8,8);const pixels=ctx.getImageData(0,0,8,8).data;
+      const totals=[0,0,0];let weight=0;
+      for(let i=0;i<pixels.length;i+=4){
+        const w=(pixels[i+3]/255)*(.3+(Math.max(pixels[i],pixels[i+1],pixels[i+2])-Math.min(pixels[i],pixels[i+1],pixels[i+2]))/255);
+        for(let j=0;j<3;j++)totals[j]+=pixels[i+j]*w;
+        weight+=w;
+      }
+      if(weight)$('#visual-stage').style.setProperty('--stage-tint',totals.map(n=>Math.round(n/weight)).join(','));
+    }catch{}finally{swatch.width=swatch.height=0;}},{once:true});
   preload.addEventListener('error',()=>{if(stageCoverPending===value)stageCoverAspect=1;},{once:true});
   preload.src=value;preload.decode?.().catch(()=>{});stageCoverPreload=preload;return preload;
 }
 const lazyCoverObserver='IntersectionObserver'in window?new IntersectionObserver(entries=>{
   for(const entry of entries){const el=entry.target,url=el.dataset.coverUrl;if(!url)continue;if(entry.isIntersecting){clearTimeout(el._coverReleaseTimer);if(el.dataset.coverLoaded!==url){el.style.backgroundImage=`url("${url.replace(/"/g,'%22')}")`;el.dataset.coverLoaded=url;}}else{clearTimeout(el._coverReleaseTimer);el._coverReleaseTimer=setTimeout(()=>{if(!el.isConnected||!el.matches(':hover')){el.style.backgroundImage='';delete el.dataset.coverLoaded;}},350);}}
-},{root:null,rootMargin:'160% 0px',threshold:0}):null;
+},{root:null,rootMargin:'35% 0px',threshold:0}):null;
 function observeLazyCovers(root=document){root.querySelectorAll?.('[data-cover-url]').forEach(el=>{if(lazyCoverObserver)lazyCoverObserver.observe(el);else{el.style.backgroundImage=`url("${el.dataset.coverUrl}")`;el.dataset.coverLoaded=el.dataset.coverUrl;}});}
 function releaseCoverReferences(root,forget=false){root?.querySelectorAll?.('[data-cover-url]').forEach(el=>{clearTimeout(el._coverReleaseTimer);el.style.backgroundImage='';delete el.dataset.coverLoaded;if(forget)lazyCoverObserver?.unobserve(el);});}
 function currentTrack() { return state.queue[state.current] || null; }
@@ -100,9 +114,12 @@ function setPlayIcon(playing) {
 }
 function setNowPlaying(track, quality=track?.quality||'—') {
   $('#now-title').textContent=track?.title||'尚未播放'; $('#now-artist').textContent=track?.artist||'从音乐库选择一首歌'; $('#quality-badge').textContent=quality;
-  const playerCover=coverUrl(track,384),stageCover=coverUrl(track,1024);
+  const playerCover=coverUrl(track,96),stageCover=coverUrl(track,1024);
   $('#now-cover').style.backgroundImage=playerCover?`url("${playerCover}")`:''; $('#now-cover').innerHTML=coverInner(track);
-  stageCoverPending=stageCover;stageCoverPreload=null;if(!stageCover)stageCoverAspect=1;
+  if(stageCoverPending!==stageCover){
+    stageCoverPending=stageCover;stageCoverPreload=null;stageCoverAspect=1;
+    $('#visual-stage').style.removeProperty('--stage-tint');
+  }
   if(stageCover&&document.body.classList.contains('stage-active'))preloadStageCover(stageCover);
   document.documentElement.style.setProperty('--cover-image',playerCover?`url("${playerCover}")`:'linear-gradient(115deg,rgba(var(--accent-rgb),.18),rgba(95,117,255,.09))');
   $('#locate-current-btn').disabled=!track;
@@ -364,7 +381,7 @@ function setSettingsPage(page,animate=true){
   const apply=()=>{$$('[data-settings-tab]').forEach(button=>{const active=button.dataset.settingsTab===safe;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});$$('[data-settings-page]').forEach(panel=>{const active=panel.dataset.settingsPage===safe;panel.classList.toggle('active',active);panel.hidden=!active;});localStorage.setItem('luma-settings-page',safe);if(safe==='automix'){void refreshAutomixCacheInfo();void refreshAudioCacheInfo();}};
   apply();return null;
 }
-function initializePlayerBarMaterial(){document.body.dataset.barStyle='liquid';localStorage.removeItem('luma-bar-style');window.liquidGlass?.setActive(true);}
+function initializePlayerBarMaterial(){document.body.dataset.barStyle='light-glass';localStorage.removeItem('luma-bar-style');}
 function scheduleAutomixConfigUpdate(patch){automixPendingPatch={...automixPendingPatch,...patch};clearTimeout(settingsAutomixPersistTimer);settingsAutomixPersistTimer=setTimeout(async()=>{const pending=automixPendingPatch;automixPendingPatch={};try{const record=await luma?.automix?.updateConfig?.(pending);if(record?.values)applyAutomixEngineConfig(record.values,false);void refreshAutomixCacheInfo();}catch(error){toast(error?.message||'智能过渡设置保存失败','error');try{const record=await luma?.automix?.getConfig?.();if(record?.values)applyAutomixEngineConfig(record.values,false);}catch{}}},140);}
 function scheduleAutomixReprepare(changed,reason){if(changed&&(automix.prepared||automix.planned||automix.prewarming)&&!automix.active)cancelAutomix(reason);clearTimeout(settingsAutomixTimer);if(changed&&state.mixEnabled&&!automix.active)settingsAutomixTimer=setTimeout(()=>void prepareAutomix(),450);}
 function setAutomixWindow(value,announce=false,persist=true){const safe=Math.round(Math.max(5,Math.min(60,Number(value)||20))),changed=safe!==state.mixWindow;state.mixWindow=safe;$('#automix-window').value=String(safe);$('#automix-window-value').textContent=`前后 ${safe} 秒`;if(state.mixConfig.fallbackDurationSeconds>safe)setAutomixExpert('fallbackDurationSeconds',safe,false,persist);if(persist)scheduleAutomixConfigUpdate({matchWindowSeconds:safe});scheduleAutomixReprepare(changed,'window-change');if(announce)toast(`智能过渡搜索范围：前后 ${safe} 秒`);}
@@ -479,6 +496,9 @@ $('#folder-list').addEventListener('click',async event=>{const btn=event.target.
 $('#play-mode-btn').addEventListener('click',cyclePlayMode);$('#mix-btn').addEventListener('click',()=>{state.mixEnabled=!state.mixEnabled;scheduleAutomixConfigUpdate({enabled:state.mixEnabled});if(!state.mixEnabled){cancelAutomix('disabled');setTimeout(()=>void demoteWebAudioToNative('automix-disabled'),160);}updateMixUi();toast(state.mixEnabled?'智能过渡已开启 · 正在预分析下一首':'智能过渡已关闭');if(state.mixEnabled){if(state.pcmActive)void prepareAutomix();else void ensureAudioGraph(audio).then(()=>prepareAutomix());}});
 $('#controls-hide-btn').addEventListener('click',()=>{state.controlsAutoHide=!state.controlsAutoHide;localStorage.setItem('luma-stage-auto-hide',state.controlsAutoHide?'1':'0');$('#controls-hide-btn').classList.toggle('active',state.controlsAutoHide);$('#controls-hide-btn').setAttribute('aria-pressed',String(state.controlsAutoHide));document.body.classList.toggle('stage-controls-auto-hide',state.controlsAutoHide);if(state.controlsAutoHide)wakeStageControls();else document.body.classList.remove('stage-controls-awake');toast(state.controlsAutoHide?'舞台控制栏自动隐藏 · 底部把手可随时唤回':'舞台控制栏保持显示');});
 $('#play').addEventListener('click',async()=>{const track=currentTrack();if(track?.isDsd&&state.dsdActive){const command=state.dsdPaused?'resume':'pause';const result=await luma?.dsd?.command(command);if(result?.ok){state.dsdPaused=!state.dsdPaused;setPlayIcon(!state.dsdPaused);}return;}if(state.pcmActive){const command=state.pcmPaused?'resume':'pause',result=await luma?.pcm?.command(command);if(result?.ok){state.pcmPaused=!state.pcmPaused;state.pcmProgressAt=performance.now();if(state.pcmPaused&&audio.src)audio.pause();else if(!state.pcmPaused&&automix.prepared&&audio.src){await seekMediaPosition(audio,estimatedPcmPosition());await audio.play().catch(()=>{});}setPlayIcon(!state.pcmPaused);}return;}if(track?.isDsd&&!state.dsdShared){if(state.fallbackInFlight)return;await playTrack(track);return;}if(!audio.src){if(state.visible[0])await playTrack(state.visible[0],state.visible);return;}if(automix.active)cancelAutomix('transport');if(audio.paused)audio.play().catch(()=>{});else{audio.pause();setPlayIcon(false);}});$('#prev').addEventListener('click',previousOrRestart);$('#next').addEventListener('click',()=>next(1));
+$('#album-sort').addEventListener('change',()=>{
+  $('#album-view').scrollTop=0;renderAlbums();
+});
 $('#progress').addEventListener('pointerdown',event=>{if(automix.active||automix.prepared||automix.planned||automix.prewarming)cancelAutomix('seek');progressDragging=true;$('#progress').classList.add('dragging');$('#progress').setPointerCapture(event.pointerId);seekFromPointer(event);});$('#progress').addEventListener('pointermove',event=>{if(progressDragging)seekFromPointer(event);});$('#progress').addEventListener('pointerup',event=>{seekFromPointer(event,true);progressDragging=false;$('#progress').classList.remove('dragging');try{$('#progress').releasePointerCapture(event.pointerId);}catch{}if(state.mixEnabled)setTimeout(()=>void prepareAutomix(),450);});$('#progress').addEventListener('pointercancel',()=>{progressDragging=false;state.audioSeekPreview=null;state.dsdSeekPreview=null;$('#progress').classList.remove('dragging');updateProgress();});
 $('#volume').addEventListener('input',event=>{if(state.dsdActive)return;const value=Number(event.target.value);audio.volume=value;audio.muted=false;if(state.pcmActive)luma?.pcm?.command('volume',value);if(automix.prepared?.audio){automix.prepared.audio.volume=value;automix.prepared.audio.muted=false;}$('#volume-value').textContent=`${Math.round(value*100)}%`;localStorage.setItem('luma-volume',String(value));syncVolumeButton();});$('#volume-btn').addEventListener('click',()=>{if(state.dsdActive){toast('DSD 位流播放时请用 DAC 控制音量');return;}audio.muted=!audio.muted;if(state.pcmActive)luma?.pcm?.command('volume',audio.muted?0:audio.volume);if(automix.prepared?.audio)automix.prepared.audio.muted=audio.muted;$('#volume-value').textContent=audio.muted?'静音':`${Math.round(audio.volume*100)}%`;syncVolumeButton();toast(audio.muted?'已静音':'已恢复音量');});
 const volumeControl=$('.console-volume');let volumePopoverCloseTimer=0;
@@ -501,4 +521,4 @@ bindAudioEvents(audio);
 
 audio.volume=Math.max(0,Math.min(1,Number(localStorage.getItem('luma-volume')??.8)));$('#volume').value=audio.volume;$('#volume-value').textContent=`${Math.round(audio.volume*100)}%`;syncVolumeButton();state.playMode=['loop','shuffle','single'].includes(localStorage.getItem('luma-play-mode'))?localStorage.getItem('luma-play-mode'):'loop';setPlayMode(state.playMode,false);applyAutomixEngineConfig(window.LumaAutoMixSettings?.DEFAULT_CONFIG||{enabled:true,matchWindowSeconds:20,maxRateShiftPercent:15,beatmatchConfidencePercent:62,phraseBlendConfidencePercent:38,maxTempoGapPercent:32,fallbackDurationSeconds:8,vocalProtectionPercent:100,formatMismatchHeadroomPercent:82,analysisCacheLimitMb:512});void initializeAutomixEngineConfig();void refreshAutomixCacheInfo();setStageDamping(Number(localStorage.getItem('luma-stage-damping')??.68));state.controlsAutoHide=localStorage.getItem('luma-stage-auto-hide')!=='0';document.body.classList.toggle('stage-controls-auto-hide',state.controlsAutoHide);$('#controls-hide-btn').classList.toggle('active',state.controlsAutoHide);$('#controls-hide-btn').setAttribute('aria-pressed',String(state.controlsAutoHide));
 void refreshAudioCacheInfo();
-setSettingsPage(localStorage.getItem('luma-settings-page')||'appearance',false);const storedAccent=localStorage.getItem('luma-accent'),initialAccent=!storedAccent||['#1a63d9','#5973f8'].includes(storedAccent.toLowerCase())?'#dbf042':storedAccent;setAccent(initialAccent);setTheme(localStorage.getItem('luma-theme')||'dark',false);initializePlayerBarMaterial();loadDsdCapabilities();loadLibrary();
+setSettingsPage(localStorage.getItem('luma-settings-page')||'appearance',false);const storedAccent=localStorage.getItem('luma-accent'),initialAccent=!storedAccent||['#1a63d9','#5973f8'].includes(storedAccent.toLowerCase())?'#9dd8f7':storedAccent;setAccent(initialAccent);setTheme(localStorage.getItem('luma-theme')||'dark',false);initializePlayerBarMaterial();loadDsdCapabilities();loadLibrary();

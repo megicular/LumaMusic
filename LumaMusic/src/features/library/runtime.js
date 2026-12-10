@@ -6,7 +6,7 @@ let queueVirtualStart=-1,queueVirtualEnd=-1,queueRenderSignature='';
 
 function setLoading(on, label='正在读取本地音乐…') {
   state.loading=on;
-  $('#library-summary').textContent=on ? label : `${state.tracks.length} 首歌曲 · ${state.roots.length} 个音乐目录${state.enriching?' · 正在后台整理标签':''}`;
+  $('#library-summary').textContent=on ? label : state.view==='albums'&&state.tracks.length ? `${$('#album-view').dataset.count||0} 张专辑` : `${state.tracks.length} 首歌曲 · ${state.roots.length} 个音乐目录${state.enriching?' · 正在后台整理标签':''}`;
   $('#rescan-btn').disabled=on;$('#add-folder-btn').disabled=on;$$('#folder-list [data-remove-folder]').forEach(button=>button.disabled=on);$('#rescan-btn').classList.toggle('is-spinning',on);syncHomeShuffleButton();
 }
 async function loadLibrary(action='library') {
@@ -31,8 +31,9 @@ function filteredTracks(){
 function render(){
   const empty=!state.tracks.length,showingAlbums=state.view==='albums',showingArtists=state.view==='artists';
   syncHomeShuffleButton();
-  $('#empty-state').classList.toggle('hidden',!empty);$('#library-view').classList.toggle('hidden',empty||showingAlbums||showingArtists);$('#album-view').classList.toggle('hidden',empty||!showingAlbums);$('#artist-view').classList.toggle('hidden',empty||!showingArtists);$('#back-btn').classList.toggle('hidden',!['albumDetail','artistDetail'].includes(state.view));
+  $('#empty-state').classList.toggle('hidden',!empty);$('#library-view').classList.toggle('hidden',empty||showingAlbums||showingArtists);$('#album-view').classList.toggle('hidden',empty||!showingAlbums);$('#album-toolbar').classList.toggle('hidden',empty||!showingAlbums);$('#artist-view').classList.toggle('hidden',empty||!showingArtists);$('#back-btn').classList.toggle('hidden',!['albumDetail','artistDetail'].includes(state.view));
   if(!showingAlbums)releaseCoverReferences($('#album-view'));if(!showingArtists)releaseCoverReferences($('#artist-view'));if(empty){releaseCoverReferences($('#track-list'),true);releaseCoverReferences($('#album-view'),true);releaseCoverReferences($('#artist-view'),true);$('#track-list').innerHTML='';$('#album-view').innerHTML='';$('#artist-view').innerHTML='';return;}
+  if(!showingAlbums&&!state.loading)$('#library-summary').textContent=`${state.tracks.length} 首歌曲 · ${state.roots.length} 个音乐目录${state.enriching?' · 正在后台整理标签':''}`;
   state.visible=filteredTracks();if(showingAlbums)renderAlbums();else if(showingArtists)renderArtists();else renderTracks();
 }
 function renderTracks(force=true){
@@ -53,11 +54,26 @@ function renderTracks(force=true){
 }
 function albumGroups(){
   const map=new Map();
-  filteredTracks().forEach(track=>{const key=`${track.album}\0${track.artist}`;if(!map.has(key))map.set(key,{key,name:track.album,artist:track.artist,cover:track.cover,tracks:[]});map.get(key).tracks.push(track);});
-  return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
+  for(const track of state.visible){
+    const key=`${track.album}\0${track.artist}`,added=Number(track.addedAt)||0,group=map.get(key);
+    if(group){
+      group.count++;
+      group.added=Math.max(group.added,added);
+      if(!group.cover&&track.cover)group.cover=track.cover;
+    }else map.set(key,{name:track.album,artist:track.artist,cover:track.cover,count:1,added});
+  }
+  const order=$('#album-sort').value,byTitle=(a,b)=>a.name.localeCompare(b.name,'zh-CN');
+  return [...map.values()].sort(order==='recent'?(a,b)=>b.added-a.added||byTitle(a,b):byTitle);
 }
 function renderAlbums(){
-  const view=$('#album-view');releaseCoverReferences(view,true);view.innerHTML=albumGroups().map(album=>`<article class="album-card" data-album="${esc(album.name)}" tabindex="0" role="button" aria-label="打开专辑 ${esc(album.name)}"><div class="album-art" ${coverLazyAttrs(album,384)}>${coverInner(album)}<span class="album-open"><svg viewBox="0 0 24 24"><path d="m9 5 8 7-8 7z"/></svg></span></div><strong>${esc(album.name)}</strong><span>${esc(album.artist)} · ${album.tracks.length} 首</span></article>`).join('');observeLazyCovers(view);
+  const view=$('#album-view'),now=currentTrack(),albums=albumGroups();
+  view.dataset.count=String(albums.length);$('#library-summary').textContent=`${albums.length} 张专辑`;
+  releaseCoverReferences(view,true);
+  view.innerHTML=albums.length?albums.map(album=>{
+    const playing=now?.album===album.name&&now?.artist===album.artist;
+    return `<article class="album-card${playing?' is-playing':''}" data-album="${esc(album.name)}" tabindex="0" role="button" ${playing?'aria-current="true" ':''}aria-label="打开专辑 ${esc(album.name)}"><div class="album-art" ${coverLazyAttrs(album,384)}>${coverInner(album)}<span class="album-open" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 8 7-8 7z"/></svg></span></div><strong>${esc(album.name)}</strong><span>${esc(album.artist)} · ${album.count} 首</span></article>`;
+  }).join(''):'<div class="empty-state"><p>没有找到符合条件的专辑。</p></div>';
+  observeLazyCovers(view);
 }
 function artistGroups(){
   const map=new Map();

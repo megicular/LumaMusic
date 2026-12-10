@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PREVIEW_TAG: v0.4.43-preview.1
-  OLD_SOURCE: 8293d09942f48074b9a9725c30091e4d197702d2
+  PREVIEW_TAG: v0.4.43-preview.2
+  OLD_SOURCE: 1d1b3241df95b0e7b18b2ad785c3c251ffdef44e
 
 jobs:
   package:
@@ -44,16 +44,16 @@ jobs:
           pnpm run build:native
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           pnpm exec electron-builder --win nsis --x64 --publish never
-      - name: Build the 0.4.42 upgrade fixture
+      - name: Build the 0.4.43-preview.1 upgrade fixture
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
-          $legacy = Join-Path $env:RUNNER_TEMP 'luma-0.4.42'
+          $legacy = Join-Path $env:RUNNER_TEMP 'luma-0.4.43-preview.1'
           git worktree add --detach "$legacy" $env:OLD_SOURCE
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Set-Location (Join-Path $legacy 'LumaMusic')
           $old = Get-Content package.json -Raw | ConvertFrom-Json
-          if ($old.version -ne '0.4.42') { throw "Wrong upgrade fixture: $($old.version)" }
+          if ($old.version -ne '0.4.43-preview.1') { throw "Wrong upgrade fixture: $($old.version)" }
           pnpm install --frozen-lockfile
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           pnpm run build:native
@@ -64,7 +64,7 @@ jobs:
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'LumaPreviewInstall'
           $profile = Join-Path $env:APPDATA 'Luma Music'
-          $oldDist = Join-Path $env:RUNNER_TEMP 'luma-0.4.42/LumaMusic/dist'
+          $oldDist = Join-Path $env:RUNNER_TEMP 'luma-0.4.43-preview.1/LumaMusic/dist'
           $newDist = Join-Path $env:GITHUB_WORKSPACE 'LumaMusic/dist'
           $old = @(Get-ChildItem -LiteralPath $oldDist -File -Filter '*Setup*.exe')
           $new = @(Get-ChildItem -LiteralPath $newDist -File -Filter '*Setup*.exe')
@@ -110,11 +110,11 @@ jobs:
           if ((& $hash $library) -ne $libraryBefore -or (& $hash $settings) -ne $settingsBefore) { throw 'First launch changed the seeded profile files' }
           $out = Join-Path $env:GITHUB_WORKSPACE 'release'
           New-Item -ItemType Directory -Force $out | Out-Null
-          $filename = 'Luma-Music-Setup-0.4.43-preview.1-win-x64.exe'
+          $filename = 'Luma-Music-Setup-0.4.43-preview.2-win-x64.exe'
           Copy-Item -LiteralPath $new[0].FullName -Destination (Join-Path $out $filename)
           $checksum = (& $hash (Join-Path $out $filename)).ToLowerInvariant()
           "$checksum  $filename" | Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
-          'Verified silent in-place upgrade from a freshly built 0.4.42. Profile preserved and preview renderer loaded.' | Set-Content -LiteralPath (Join-Path $out 'Windows-upgrade-check.txt') -Encoding ascii
+          'Verified silent in-place upgrade from a freshly built 0.4.43-preview.1. Profile preserved and preview renderer loaded.' | Set-Content -LiteralPath (Join-Path $out 'Windows-upgrade-check.txt') -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: luma-windows-preview
@@ -140,6 +140,6 @@ jobs:
           set -euo pipefail
           (cd release && sha256sum -c SHA256SUMS.txt)
           gh release create "$PREVIEW_TAG" release/* \
-            --target "$GITHUB_SHA" --title "Luma Music 0.4.43 Preview 1" \
+            --target "$GITHUB_SHA" --title "Luma Music 0.4.43 Preview 2" \
             --prerelease --latest=false \
-            --notes 'Windows x64 preview: Warm gold record icon, refreshed player UI, and smart-transition visual fixes. The Windows upgrade check starts with a repository build of 0.4.42 and verifies the original install path, library and settings, and first launch. The installer is unsigned. Download the Setup EXE from Assets.'
+            --notes 'Windows x64 preview: Adds two-way cover motion and an animated sidebar. Existing playback and smart-transition audio paths are unchanged. The Windows upgrade check starts with a repository build of 0.4.43-preview.1 and verifies the original install path, library and settings, and first launch. The installer is unsigned. Download the Setup EXE from Assets.'

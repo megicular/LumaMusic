@@ -357,12 +357,18 @@ function enterVisualStage(){
   if(document.body.classList.contains('stage-active')||state.view==='stage')return leaveVisualStage();
   if(!currentTrack()){toast('请先播放一首音乐');return;}
   stageReturnSnapshot={view:state.view,libraryView:state.libraryView,albumFilter:state.albumFilter,artistFilter:state.artistFilter,search:state.search,pageTitle:$('#page-title').textContent,albumArtistFilter:state.albumArtistFilter,scroll:{tracks:$('#track-list').scrollTop,albums:$('#album-view').scrollTop,artists:$('#artist-view').scrollTop}};
-  return setView('stage',false);
+  return switchCoverView(true,()=>setView('stage',false));
 }
 function leaveVisualStage(){
   if(state.view!=='stage')return;
-  setView(stageReturnSnapshot?.view||state.libraryView||'all',false);
-  openPanel();$('#now-cover').focus({preventScroll:true});
+  return switchCoverView(false,()=>{
+    setView(stageReturnSnapshot?.view||state.libraryView||'all',false);
+    openPanel();$('#now-cover').focus({preventScroll:true});
+  });
+}
+function switchCoverView(opening,update){
+  const stage=window.stageVisual;
+  return stage?.transitionCover?stage.transitionCover(opening,update):update();
 }
 function toggleVisualStage(){return document.body.classList.contains('stage-active')||state.view==='stage'?leaveVisualStage():enterVisualStage();}
 function openAlbum(name,artist=null){const updateAlbumView=()=>{state.view='albumDetail';state.albumFilter=name;state.albumArtistFilter=artist;state.virtualStart=-1;$('#track-list').scrollTop=0;$('#page-title').textContent=name;$$('.nav-item[data-view]').forEach(btn=>btn.classList.remove('active'));render();syncHomeShuffleButton();};if(window.LumaMotion)window.LumaMotion.transition('view',updateAlbumView);else updateAlbumView();}
@@ -442,11 +448,29 @@ function syncSidebar() {
   button.setAttribute('aria-expanded',String(!collapsed));
   button.setAttribute('aria-label',label);button.title=label;
 }
+const sidebarMotionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
+let sidebarAnimation=null;
+function stopSidebarAnimation(){
+  sidebarAnimation?.cancel();sidebarAnimation=null;
+  delete document.body.dataset.sidebarMotion;
+}
 $('#sidebar-toggle').addEventListener('click',()=>{
-  sidebarPreference=document.body.dataset.sidebar==='collapsed'?'expanded':'collapsed';
+  const body=document.body;
+  const animate=!sidebarMotionPreference.matches&&typeof body.animate==='function';
+  const from=animate?getComputedStyle(body).getPropertyValue('--sidebar').trim():'';
+  stopSidebarAnimation();
+  sidebarPreference=body.dataset.sidebar==='collapsed'?'expanded':'collapsed';
   localStorage.setItem('luma-sidebar',sidebarPreference);syncSidebar();
+  if(!from)return;
+  const to=getComputedStyle(body).getPropertyValue('--sidebar').trim();
+  if(from===to)return;
+  body.dataset.sidebarMotion='true';
+  const animation=body.animate([{'--sidebar':from},{'--sidebar':to}],{duration:225,easing:'cubic-bezier(.24,.74,.25,1)'});
+  sidebarAnimation=animation;
+  animation.onfinish=()=>{if(sidebarAnimation===animation)stopSidebarAnimation();};
 });
-compactSidebar.addEventListener('change',syncSidebar);
+compactSidebar.addEventListener('change',()=>{stopSidebarAnimation();syncSidebar();});
+sidebarMotionPreference.addEventListener('change',()=>{if(sidebarMotionPreference.matches)stopSidebarAnimation();});
 syncSidebar();
 
 const DEFAULT_ACCENT='#c49b59';

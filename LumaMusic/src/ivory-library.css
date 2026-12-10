@@ -11,6 +11,12 @@ body {
   --studio-radius: 10px;
   --sidebar-toggle: 28px;
 }
+/* One interpolated width drives the sidebar, library and transport together. */
+@property --sidebar {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 64px;
+}
 body[data-sidebar="collapsed"] { --sidebar: 64px; }
 body[data-theme="light"] {
   --canvas: #f6f5f0;
@@ -95,6 +101,18 @@ body[data-sidebar="collapsed"] .sidebar .nav-item { justify-content: center; pad
 body[data-sidebar="collapsed"] .sidebar-utilities { flex-direction: column; }
 body[data-sidebar="collapsed"] #sidebar-toggle { justify-self: center; margin-inline-start: 0; }
 body[data-sidebar="collapsed"] #sidebar-toggle svg { transform: scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) {
+  body[data-sidebar-motion] .sidebar { overflow: hidden; }
+  body[data-sidebar-motion] #sidebar-toggle svg { transition: transform 180ms ease; }
+  body[data-sidebar-motion][data-sidebar="expanded"] .sidebar :is(.nav-label,.logo) {
+    animation: luma-sidebar-label 150ms ease-out 42ms both;
+  }
+}
+@keyframes luma-sidebar-label {
+  from { opacity: 0; transform: translateX(-4px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
 
 .page-head { margin-bottom: clamp(8px, 1.05vw, 24px); min-height: clamp(76px, 7.35vw, 147px); gap: 15px; }
 .page-head h1 { font-weight: 780; font-size: clamp(26px, 2.7vw, 54px); line-height: 1.08; }
@@ -253,6 +271,15 @@ body[data-theme="light"] #player { --handoff-ink-played: #2b2a26; --handoff-ink-
 .handoff-wave-active #handoff-rail { display: block; }
 #player #now-cover { position: relative; overflow: hidden; }
 #now-cover > svg[hidden] { display: none; }
+.stage-cover-flight {
+  position: fixed; z-index: 65; pointer-events: none;
+  transform-origin: top left;
+  background: center / cover no-repeat;
+}
+#stage-backdrop[data-cover-flight] { visibility: hidden; }
+#now-cover[data-cover-flight] { background-image: none !important; }
+#now-cover[data-cover-flight] .handoff-old-cover { visibility: hidden; }
+
 .handoff-old-cover { position: absolute; inset: 0; pointer-events: none; background-size: cover; background-position: center; }
 .now-copy-slot { min-width: 0; position: relative; }
 .handoff-old-copy { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }

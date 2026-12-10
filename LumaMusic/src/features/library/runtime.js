@@ -1,6 +1,6 @@
 'use strict';
 
-const TRACK_ROW_HEIGHT=68;
+const TRACK_ROW_HEIGHT=72;
 const QUEUE_ROW_HEIGHT=71;
 let queueVirtualStart=-1,queueVirtualEnd=-1,queueRenderSignature='';
 
@@ -43,12 +43,12 @@ function renderTracks(force=true){
   state.virtualStart=start;state.virtualEnd=end;
   const rows=state.visible.slice(start,end).map((track,offset)=>{
     const index=start+offset,playing=now?.id===track.id,selected=state.selectedId===track.id,preparing=playing&&state.fallbackInFlight;
-    const indexContent=playing?'<span class="row-number">●</span>':`<span class="row-number">${String(index+1).padStart(2,'0')}</span><span class="row-play"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></svg></span>`;
+    const indexContent=playing?'<span class="row-number row-signal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12v7m5-14v14m6-10v10m5-6v6"/></svg></span>':`<span class="row-number">${String(index+1).padStart(2,'0')}</span><span class="row-play"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></svg></span>`;
     return `<div class="track-row ${playing?'playing':''} ${selected?'selected':''} ${preparing?'is-preparing':''}" data-track-id="${track.id}" tabindex="0" role="button" aria-label="播放 ${esc(track.title)}">
       <span class="track-index">${indexContent}</span>
       <div class="track-main"><div class="cover" ${coverLazyAttrs(track,96)}>${coverInner(track)}</div><div class="track-text"><div class="track-title">${esc(track.title)}</div><div class="track-artist">${esc(track.artist)}</div></div></div>
-      <div class="track-album">${esc(track.album)}</div><span class="quality">${esc(track.quality)}</span><span>${duration(track.duration)}</span>
-      <button class="more" data-reveal="${track.id}" title="在文件夹中显示" aria-label="在文件夹中显示">···</button></div>`;
+      <div class="track-album">${esc(track.album)}</div><span class="quality" title="${esc(track.quality||'')}">${esc(track.quality||'—')}</span><span class="track-duration">${duration(track.duration)}</span>
+      <button class="more" data-reveal="${track.id}" title="在文件夹中显示" aria-label="在文件夹中显示"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div>`;
   }).join('');
   releaseCoverReferences(list,true);list.innerHTML=state.visible.length?`<div class="virtual-spacer" style="height:${start*rowHeight}px"></div>${rows}<div class="virtual-spacer" style="height:${Math.max(0,(state.visible.length-end)*rowHeight)}px"></div>`:'<div class="empty-state"><p>没有找到符合条件的歌曲。</p></div>';observeLazyCovers(list);
 }

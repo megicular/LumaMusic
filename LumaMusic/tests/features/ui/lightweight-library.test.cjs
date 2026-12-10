@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,'../../..',file),'utf8');
 const html=read('src/index.html');
 assert.doesNotMatch(html,/id="liquid-canvas"|src="features\/player-bar\/liquid-glass\.js"/,'default player must not allocate the legacy live glass renderer');
 assert.match(html,/class="console-timeline"/,'progress belongs below playback controls');
-assert.match(html,/class="console-cluster console-modes[\s\S]*?id="quality-badge"/,'output status belongs in the right cluster');
+assert.match(html,/class="now-meta[\s\S]*?id="quality-badge"/,'the full format belongs under the current track');
 for(const id of ['now-cover','play-mode-btn','prev','play','next','queue-btn','mix-btn','volume','progress','time'])
   assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id+' must keep its unique binding');
 const library=read('src/features/library/runtime.js');
@@ -24,3 +24,6 @@ for(const control of ['minimize','maximize','close']){
 assert.match(html,/id="play-icon"[^>]*>[\s\S]*?class="icon-play"[\s\S]*?class="icon-pause"/,'use persistent transport icons, not replacement HTML');
 assert.doesNotMatch(read('src/studio-theme.css'),/@font-face|https?:\/\//,'no bundled or remote font for this visual layer');
 assert.match(read('src/studio-theme.css'),/white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip;/,'the full audio format must wrap instead of being truncated');
+
+assert.match(html,/id="sidebar-toggle"[^>]*aria-controls="library-nav"/);
+assert.match(boot,/localStorage.setItem\('luma-sidebar',sidebarPreference\)/);

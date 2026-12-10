@@ -135,10 +135,10 @@
   function finishMetadata(previous,incomingCover){
     if(!previous||reduced.matches||document.hidden)return;
     const token=visualToken;ghosts=[previous.text,previous.rail];player.append(...ghosts);
-    const timing={duration:260,easing:'ease-in-out',fill:'both'};
+    const timing={duration:720,easing:'linear',fill:'both'};
     // Fade through a soft dip so two titles or two seek knobs are never both prominent.
-    const leaving=[{opacity:1,offset:0},{opacity:.40,offset:.28},{opacity:0,offset:.58},{opacity:0,offset:1}];
-    const arriving=[{opacity:0,offset:0},{opacity:0,offset:.33},{opacity:.58,offset:.73},{opacity:1,offset:1}];
+    const leaving=[{opacity:1,offset:0,easing:'ease-in-out'},{opacity:0,offset:.49},{opacity:0,offset:1}];
+    const arriving=[{opacity:0,offset:0},{opacity:0,offset:.49,easing:'ease-in-out'},{opacity:1,offset:1}];
     animations=[previous.text.animate(leaving,timing),previous.rail.animate(leaving,timing),
       meta.animate(arriving,timing),timeline.animate(arriving,timing)];
 
@@ -146,7 +146,7 @@
     if(changedArt){
       coverOverlay=document.createElement('span');coverOverlay.className='handoff-old-cover';coverOverlay.setAttribute('aria-hidden','true');
       coverOverlay.style.backgroundImage=previous.background;cover.append(coverOverlay);
-      animations.push(coverOverlay.animate([{opacity:1},{opacity:0}],timing));
+      animations.push(coverOverlay.animate([{opacity:1},{opacity:0}],{...timing,easing:'ease-in-out'}));
     }
     // Start all dissolves together, even when the incoming thumbnail must decode.
     for(const animation of animations){animation.pause();animation.currentTime=0;}

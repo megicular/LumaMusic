@@ -86,7 +86,7 @@ jobs:
           $sampleRoot = Join-Path $env:RUNNER_TEMP 'LumaTestMusic'
           New-Item -ItemType Directory -Force $sampleRoot | Out-Null
           @{roots=@($sampleRoot)} | ConvertTo-Json -Compress | Set-Content -LiteralPath $library -Encoding utf8NoBOM
-          '{"volume":0.42}' | Set-Content -LiteralPath $settings -Encoding utf8NoBOM
+          '{"dsdMode":"shared","audioCacheLimitGb":4,"dsdDriver":""}' | Set-Content -LiteralPath $settings -Encoding utf8NoBOM
           $libraryBefore = & $hash $library
           $settingsBefore = & $hash $settings
           # Do not pass a path: the new installer must find the existing install itself.
@@ -107,7 +107,11 @@ jobs:
           } finally {
             if (!$running.HasExited) { $running.Kill($true); $running.WaitForExit() }
           }
-          if ((& $hash $library) -ne $libraryBefore -or (& $hash $settings) -ne $settingsBefore) { throw 'First launch changed the seeded profile files' }
+          if ((& $hash $library) -ne $libraryBefore) { throw 'First launch changed the original library file' }
+          # The app may auto-detect a DSD driver and rewrite JSON on launch.
+          # Validate preserved, real user values, not serialization or the detected driver.
+          $savedPreferences = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+          if ($savedPreferences.dsdMode -ne 'shared' -or $savedPreferences.audioCacheLimitGb -ne 4) { throw 'First launch changed the existing DSD mode or cache limit' }
           $out = Join-Path $env:GITHUB_WORKSPACE 'release'
           New-Item -ItemType Directory -Force $out | Out-Null
           $filename = 'Luma-Music-Setup-0.4.43-preview.2-win-x64.exe'

@@ -54,7 +54,9 @@ jobs:
           Add-Type -AssemblyName System.Drawing
           $setup = @(Get-ChildItem -LiteralPath dist -File -Filter '*Setup*.exe')
           if ($setup.Count -ne 1) { throw 'Expected one installer' }
-          foreach ($file in @((Resolve-Path -LiteralPath 'dist/win-unpacked/Luma Music.exe').Path,$setup[0].FullName)) {
+          $program = (Resolve-Path -LiteralPath 'dist/win-unpacked/Luma Music.exe').Path
+          $installer = $setup[0].FullName
+          foreach ($file in @($program,$installer)) {
             $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($file)
             if ($null -eq $icon) { throw "Missing icon in $file" }
             $image = $icon.ToBitmap()
@@ -71,6 +73,7 @@ jobs:
               if ($amber -lt 4 -or $charcoal -lt 12) { throw "C2a icon colors missing in $file" }
               Write-Host "C2a verified in $file : amber=$amber charcoal=$charcoal"
             } finally { $image.Dispose(); $icon.Dispose() }
+          }
       - name: Build the 0.4.43-preview.4 upgrade fixture
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -173,4 +176,4 @@ jobs:
           gh release create "$PREVIEW_TAG" release/* \
             --target "$GITHUB_SHA" --title "Luma Music 0.4.43 Preview 5" \
             --prerelease --latest=false \
-            --notes 'Windows x64 preview: Replaces the Windows app and setup icons with the approved flat charcoal-and-amber three-bar design. Playback and other app features are unchanged. The Windows upgrade check starts with a repository build of 0.4.43-preview.4 and verifies the original install path, library and settings, and first launch. The installer is unsigned. Download the Setup EXE from Assets.'
+            --notes 'Windows x64 preview: Uses the approved charcoal-and-amber three-bar icon. The cover now lands at its original aspect ratio and blends in the decoded high-resolution artwork without a hard switch. Playback is unchanged. The Windows upgrade check starts with a repository build of 0.4.43-preview.4 and verifies the original install path, library and settings, and first launch. The installer is unsigned. Download the Setup EXE from Assets.'

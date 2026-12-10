@@ -238,16 +238,16 @@ body[data-theme="light"] .track-album, body[data-theme="light"] .track-row > .tr
 @media (prefers-reduced-motion: no-preference) {
   #player #mix-btn.is-mixing .mix-glyph-idle { visibility: hidden; }
   #player #mix-btn.is-mixing .mix-glyph-handoff { visibility: visible; }
-  #player #mix-btn.is-mixing .mix-wave-primary { animation: luma-wave-join-primary 420ms cubic-bezier(.22,.70,.20,1) 1 both; }
-  #player #mix-btn.is-mixing .mix-wave-secondary { animation: luma-wave-join-secondary 420ms cubic-bezier(.22,.70,.20,1) 1 both; }
+  #player #mix-btn.is-mixing .mix-wave-primary { animation: luma-wave-join-primary 700ms cubic-bezier(.44,0,.30,1) 1 both; }
+  #player #mix-btn.is-mixing .mix-wave-secondary { animation: luma-wave-join-secondary 700ms cubic-bezier(.44,0,.30,1) 1 both; }
 }
 @keyframes luma-wave-join-primary {
-  from { transform: translateY(-3px); }
+  0%, 14% { transform: translateY(-5.5px); }
   to { transform: translateY(0); }
 }
 @keyframes luma-wave-join-secondary {
-  from { transform: translateY(3px); opacity: .65; }
-  70% { opacity: .45; }
+  0%, 14% { transform: translateY(5.5px); opacity: .9; }
+  72% { opacity: .78; }
   to { transform: translateY(0); opacity: 0; }
 }
 

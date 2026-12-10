@@ -36,5 +36,5 @@ assert.ok(foldButton,'fold control must exist');
 assert.equal(foldButton[1].replace(/<[^>]*>/g,'').trim(),'','fold control is icon-only');
 const ivory=read('src/ivory-library.css');
 assert.match(ivory,/@media \(prefers-reduced-motion: no-preference\)/);
-assert.match(ivory,/#mix-btn\.is-mixing \.mix-wave-primary[^}]+420ms[^}]+ 1 both/);
-assert.match(ivory,/#mix-btn\.is-mixing \.mix-wave-secondary[^}]+420ms[^}]+ 1 both/);
+assert.match(ivory,/#mix-btn\.is-mixing \.mix-wave-primary[^}]+700ms[^}]+ 1 both/);
+assert.match(ivory,/#mix-btn\.is-mixing \.mix-wave-secondary[^}]+700ms[^}]+ 1 both/);

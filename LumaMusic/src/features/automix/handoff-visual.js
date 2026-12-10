@@ -6,10 +6,12 @@
   const cover=document.getElementById('now-cover'), copy=document.getElementById('now-copy');
   if(!rail||!svg||!curve||!bead||!played||!unplayed||!cover||!copy)return;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const rhythmTools=window.LumaHandoffRhythm;
   const scalar=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x));
   const smooth=x=>{const n=scalar(x);return n*n*(3-2*n);};
   let position=0,duration=0,ratio=0, outgoing=null,segment=null,raf=0,width=0,paintedAt=-Infinity;
   let coverOverlay=null,oldCopy=null,visualToken=0,animations=[],metadataTrack=null;
+  let readPlaybackClock=null,sampleAt=0,sourceRate=1,playing=true;
   const nearest=n=>Number.isFinite(n)?n.toFixed(2):'0';
 
   function stopRail(){
@@ -21,9 +23,10 @@
     if(width>0)svg.setAttribute('viewBox',`0 0 ${width} 24`);
   }
   function schedule(){if(!raf&&segment&&!document.hidden&&!reduced.matches)raf=requestAnimationFrame(draw);}
-  function activate(mode,start,end){
+  function activate(mode,start,end,rhythm){
     if(reduced.matches||document.hidden||!Number.isFinite(start)||!Number.isFinite(end)||end-start<.05)return;
-    width=0;duration=0;segment={mode,start,end,since:performance.now()};paintedAt=-Infinity;schedule();
+    width=0;duration=0;sampleAt=0;sourceRate=1;
+    segment={mode,start,end,rhythm,since:performance.now(),phasePosition:-Infinity};paintedAt=-Infinity;schedule();
   }
   function draw(now){
     raf=0;
@@ -42,7 +45,14 @@
     const amplitude=mode==='out'
       ? 3.8*smooth(elapsed/430)*smooth(remaining/.52)
       : 3.6*smooth(elapsed/165)*(1-smooth((elapsed-280)/700));
-    const period=scalar(span*.48,7,21), edge=Math.min(7,span*.26), phase=elapsed*.009;
+    const period=scalar(span*.48,7,21),edge=Math.min(7,span*.26);
+    // Only the wave phase interpolates the native clock between its ~100ms reports.
+    // The seek knob and the bounds always use the reported media position.
+    const live=readPlaybackClock?.(),age=sampleAt?scalar((now-sampleAt)/1000,0,.125):0;
+    const clock=Number.isFinite(live)?live:position+(playing?age*sourceRate:0);
+    segment.phasePosition=Math.max(segment.phasePosition,clock);
+    const anchor=mode==='in'?end:start;
+    const phase=rhythmTools?.phaseAt(segment.rhythm,segment.phasePosition,anchor)??(segment.phasePosition-anchor)*Math.PI*1.25;
     const y=x=>{
       if(x<x0||x>x1)return 12;
       const taper=smooth(Math.min(x-x0,x1-x)/edge);
@@ -58,23 +68,31 @@
     bead.setAttribute('cx',nearest(x));bead.setAttribute('cy',nearest(y(x)));
     rail.classList.add('handoff-wave-active');schedule();
   }
-  function setOutgoing(recipe){
+  function setOutgoing(recipe,rhythm){
     if(!recipe){
       outgoing=null;
       if(segment?.mode==='out')stopRail();
       return;
     }
-    if(outgoing===recipe)return;
-    outgoing=recipe;
+    if(outgoing?.recipe===recipe)return;
+    outgoing={recipe,rhythm};
     const start=Number(recipe.startAt),length=Number(recipe.outgoingDuration??recipe.duration);
-    if(start>=0&&length>0)activate('out',start,start+length);
+    if(start>=0&&length>0)activate('out',start,start+length,rhythm);
   }
   function setProgress(time,total,fraction){
     if(!segment&&!outgoing)return;
-    position=Number.isFinite(time)?time:0;
+    if(Number.isFinite(time)){
+      const now=performance.now(),dt=(now-sampleAt)/1000,advance=time-position;
+      if(!sampleAt||advance!==0){
+        if(sampleAt&&dt>.03&&dt<.34&&advance>0&&advance/dt>=.55&&advance/dt<=1.45)sourceRate=sourceRate*.55+advance/dt*.45;
+        position=time;sampleAt=now;
+      }
+    }
     duration=Number.isFinite(total)&&total>0?total:0;
     ratio=Number.isFinite(fraction)?scalar(fraction):0;
   }
+  function setPlaying(value){if(!!value!==playing){playing=!!value;sampleAt=0;sourceRate=1;}}
+  function bindPlaybackClock(read){readPlaybackClock=read;}
   function clearMetadata(){
     visualToken++;for(const entry of animations)entry.cancel();animations=[];
     coverOverlay?.remove();coverOverlay=null;oldCopy?.remove();oldCopy=null;
@@ -120,12 +138,12 @@
   function handoff(details,previous,incomingCover){
     outgoing=null;stopRail();
     const start=Math.max(0,Number(details?.recipe?.introOffset)||0),end=Number(details?.position);
-    if(end>start)activate('in',start,end);
+    if(end>start)activate('in',start,end,details?.rhythm);
     finishMetadata(previous,incomingCover);
   }
   function cleanup(){stopRail();clearMetadata();}
   function resumeOutgoing(){
-    if(outgoing){const recipe=outgoing;outgoing=null;setOutgoing(recipe);}
+    if(outgoing){const {recipe,rhythm}=outgoing;outgoing=null;setOutgoing(recipe,rhythm);}
   }
   reduced.addEventListener('change',()=>{if(reduced.matches)cleanup();else if(!document.hidden)resumeOutgoing();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cleanup();else resumeOutgoing();});
@@ -133,5 +151,5 @@
   else window.addEventListener('resize',()=>{if(segment)width=0;});
   rail.addEventListener('pointerdown',()=>{if(segment?.mode==='in')stopRail();});
   rail.addEventListener('keydown',event=>{if(segment?.mode==='in'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))stopRail();});
-  window.handoffVisual={setOutgoing,setProgress,prepareMetadata,handoff};
+  window.handoffVisual={setOutgoing,setProgress,setPlaying,bindPlaybackClock,prepareMetadata,handoff};
 })();

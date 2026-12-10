@@ -85,6 +85,7 @@ function updateMediaPlaybackState(playing){if(!('mediaSession'in navigator))retu
 function setPlayIcon(playing) {
   $('#play-icon').dataset.playing=String(!!playing);
   $('#play').setAttribute('aria-label',playing?'暂停':'播放');
+  window.handoffVisual?.setPlaying(playing);
   updateMediaPlaybackState(playing);
   if(playing)void ensureMediaSessionAnchor();
   window.liquidGlass?.setPlaybackActive?.(!!playing);window.luma?.memory?.setActivity?.({playing:!!playing});
@@ -325,6 +326,8 @@ function updateProgress(){
   progress.setAttribute('aria-valuenow',String(Math.round(ratio*100)));
   window.handoffVisual?.setProgress(current,total,ratio);
 }
+
+window.handoffVisual?.bindPlaybackClock(()=>state.pcmActive||state.dsdActive?null:audio.currentTime);
 
 function setView(view,animate=true){
   if(view==='stage'){

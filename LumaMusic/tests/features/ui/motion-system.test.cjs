@@ -11,19 +11,15 @@ const queue=fs.readFileSync(path.join(root,'src/features/playback/queue-runtime.
 const styles=fs.readFileSync(path.join(root,'src/styles.css'),'utf8');
 const studioTheme=fs.readFileSync(path.join(root,'src/studio-theme.css'),'utf8');
 
-assert.match(motion,/const interruptedRect\s*=\s*activeSharedElement\?\.currentRect\?\.\(\)\s*\|\|\s*null/,'shared cover transitions must resume from the current presented geometry');
-assert.match(motion,/aspectRatio/,'shared cover geometry must preserve the image aspect ratio');
-assert.match(motion,/acceleration=omega\*omega\*\(1-progress\)-2\*damping\*omega\*velocity/,'shared cover motion must use a damped spring');
-assert.match(motion,/const initialImage=cssImage\(style\.backgroundImage\)\|\|cssImage\(targetStyle\.backgroundImage\)/,'shared cover transitions must retain the source image instead of starting with an empty layer');
-assert.match(motion,/highResolutionReady/,'shared cover transitions must wait for the decoded target image before handoff');
-assert.match(motion,/target\.style\.transition='none';target\.style\.opacity='1'/,'shared cover handoff must stage the target before fading the temporary layer');
-assert.match(motion,/overlay\.style\.transition='opacity 140ms/,'shared cover handoff must fade only the temporary layer');
-assert.doesNotMatch(motion,/overlay\.style\.backgroundImage=resolvedTargetImage/,'shared cover transitions must not repaint the image mid-flight');
-assert.doesNotMatch(motion,/box-shadow:0 22px 64px rgba\(0,0,0,\.32\)/,'shared cover transitions must not carry a fixed dark stage shadow into the target');
-assert.match(studioTheme,/body\[data-theme="light"\] \.visual-stage/,'the light stage background must survive the stage-active class removal during exit');
-assert.doesNotMatch(motion,/duration=Math\.max\(320,Number\(options\.duration\)\|\|520\)/,'shared cover transitions must not use the old fixed-duration animation');
-assert.match(bootstrap,/aspectRatio:stageCoverAspect,response:\.42,damping:1/,'entering the stage must use the cover spring');
-assert.match(bootstrap,/aspectRatio:stageCoverAspect,response:\.34,damping:1/,'leaving the stage must use a faster mirrored spring');
+const stage=fs.readFileSync(path.join(root,'src/features/visual-stage/stage-visual.js'),'utf8');
+assert.doesNotMatch(motion,/luma-shared-cover-overlay/,'the full-size cover no longer changes geometry during a transition');
+assert.match(studioTheme,/body\[data-theme="light"\] \.visual-stage/,'the light stage background must survive exit');
+assert.match(studioTheme,/transition: opacity 160ms ease, visibility 0s linear 160ms/,'use a single short opacity transition');
+assert.match(stage,/frame\.replaceChildren\(image\)/,'display the already loaded cover instead of issuing a second request');
+assert.match(stage,/pending!==image\|\|!active\|\|cover!==source/,'late images must not win after closing or changing tracks');
+assert.match(stage,/releaseTimer=setTimeout\(clearSurface,190\)/,'release decoded art after the exit fade');
+assert.match(bootstrap,/\$\('#stage-back-btn'\)\.focus/,'entering the stage must transfer keyboard focus');
+assert.match(bootstrap,/openPanel\(\);\$\('#now-cover'\)\.focus/,'leaving the stage must restore focus');
 assert.match(queue,/springScroll\(panel,bounded,\{response:\.46\}\)/,'queue locate must animate from the current scroll position');
 assert.match(queue,/located\.classList\.add\('queue-located'\)/,'queue locate must keep the final highlight pulse');
 assert.match(styles,/@keyframes luma-queue-locate/,'the queue locate pulse keyframes must exist');

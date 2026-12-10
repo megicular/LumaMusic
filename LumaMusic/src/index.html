@@ -64,9 +64,9 @@
     </main>
   </div>
 
-  <section id="visual-stage" class="visual-stage" aria-hidden="true">
+  <section id="visual-stage" class="visual-stage" aria-label="正在播放的专辑封面" aria-hidden="true" inert>
     <div id="stage-backdrop" class="stage-backdrop"></div>
-    <button id="stage-back-btn" class="stage-back-button" type="button">返回音乐库</button>
+    <button id="stage-back-btn" class="stage-back-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>返回曲库</button>
     <div id="stage-empty" class="stage-empty"><strong>暂无封面</strong><span>当前歌曲没有可显示的高清封面。</span></div>
   </section>
 
@@ -167,11 +167,9 @@
         <span id="quality-badge" class="quality-badge">—</span>
         <button id="queue-btn" class="console-button" aria-label="播放队列" title="当前队列"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 11h16M4 16h7m4-2 5 3-5 3z"/></svg></button>
         <div class="console-volume"><button id="volume-btn" class="console-button" aria-label="静音" title="音量 / 静音"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path id="volume-wave" d="M15 9.5a4 4 0 0 1 0 5"/><path id="volume-mute-mark" d="m15.5 9 5 6M20.5 9l-5 6"/></svg></button><div class="volume-popover"><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"><output id="volume-value">80%</output></div></div>
-        <button id="controls-hide-btn" class="console-button active" type="button" title="控制栏自动隐藏" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M5 8h14M8 12h8M10 16h4"/></svg></button>
       </div>
     </div>
   </footer>
-  <button id="player-recall" class="player-recall" type="button" aria-label="显示播放控制栏" title="显示播放控制栏"><span></span></button>
   <div id="toast" class="toast"></div>
   <script src="features/playback/shuffle-order.js"></script>
   <script src="features/playback/queue-operations.js"></script>

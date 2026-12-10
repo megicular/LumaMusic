@@ -252,6 +252,7 @@ body[data-theme="light"] #player { --handoff-ink-played: #2b2a26; --handoff-ink-
 #player .handoff-wave-active :is(#progress-knob,#progress-fill) { visibility: hidden; }
 .handoff-wave-active #handoff-rail { display: block; }
 #player #now-cover { position: relative; overflow: hidden; }
+#now-cover > svg[hidden] { display: none; }
 .handoff-old-cover { position: absolute; inset: 0; pointer-events: none; background-size: cover; background-position: center; }
 .now-copy-slot { min-width: 0; position: relative; }
 .handoff-old-copy { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }

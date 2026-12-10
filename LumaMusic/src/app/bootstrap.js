@@ -94,10 +94,13 @@ function setNowPlaying(track, quality=track?.quality||'—', handoff=null) {
   const previous=window.handoffVisual?.prepareMetadata(track?.id??null,!!handoff);
   $('#now-title').textContent=track?.title||'尚未播放'; $('#now-artist').textContent=track?.artist||'从音乐库选择一首歌'; $('#quality-badge').textContent=quality;
   const playerCover=coverUrl(track,96),stageCover=coverUrl(track,1024);
-  $('#now-cover').style.backgroundImage=playerCover?`url("${playerCover}")`:''; $('#now-cover').innerHTML=coverInner(track);
+  const nowCover=$('#now-cover');
+  nowCover.style.backgroundImage=playerCover?`url("${playerCover}")`:'';
+  // Keep the handoff overlay mounted when the library refreshes the same track.
+  nowCover.querySelector(':scope > svg').toggleAttribute('hidden',!!playerCover);
   document.documentElement.style.setProperty('--cover-image',playerCover?`url("${playerCover}")`:'linear-gradient(115deg,rgba(var(--accent-rgb),.18),rgba(95,117,255,.09))');
   $('#locate-current-btn').disabled=!track;
-  $('#now-cover').disabled=!track;
+  nowCover.disabled=!track;
   window.stageVisual?.setCover(stageCover,playerCover);
   if(handoff)window.handoffVisual?.handoff(handoff,previous,playerCover);
 }

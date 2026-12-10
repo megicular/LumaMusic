@@ -83,19 +83,17 @@ body[data-theme="light"][data-sidebar="expanded"] .nav-item.active[data-view="al
 .sidebar-utilities { display: flex; align-items: center; min-width: 0; gap: 4px; }
 .sidebar-utilities .nav-item { flex: 1 1 auto; min-width: 0; }
 #sidebar-toggle {
-  display: flex; align-items: center; justify-content: flex-start;
-  width: 100%; min-height: 36px; padding: 0 clamp(8px, 1.05vw, 19px);
-  gap: clamp(7px, 1vw, 16px); border: 1px solid transparent; border-radius: 9px;
-  font-size: clamp(11px,.88vw,15px); color: var(--text-secondary); background: transparent; text-align: left;
+  display: grid; place-items: center; justify-self: start;
+  width: 36px; height: 36px; min-height: 36px; padding: 0;
+  margin-inline-start: clamp(0px,.4vw,8px); border-radius: 9px;
+  border: 1px solid transparent; color: var(--text-secondary); background: transparent;
 }
-#sidebar-toggle svg { flex: 0 0 16px; }
-#sidebar-toggle .nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body[data-sidebar="collapsed"] .sidebar { padding-inline: 8px; }
 body[data-sidebar="collapsed"] .sidebar .logo, body[data-sidebar="collapsed"] .nav-label { display: none; }
 body[data-sidebar="collapsed"] .sidebar-brand { padding: 0; justify-content: center; }
 body[data-sidebar="collapsed"] .sidebar .nav-item { justify-content: center; padding-inline: 0; width: 100%; }
 body[data-sidebar="collapsed"] .sidebar-utilities { flex-direction: column; }
-body[data-sidebar="collapsed"] #sidebar-toggle { justify-content: center; padding: 0; }
+body[data-sidebar="collapsed"] #sidebar-toggle { justify-self: center; margin-inline-start: 0; }
 body[data-sidebar="collapsed"] #sidebar-toggle svg { transform: scaleX(-1); }
 
 .page-head { margin-bottom: clamp(8px, 1.05vw, 24px); min-height: clamp(76px, 7.35vw, 147px); gap: 15px; }
@@ -230,11 +228,28 @@ body[data-theme="light"] .track-album, body[data-theme="light"] .track-row > .tr
 .track-row > .more svg { width: 15px; height: 15px; fill: currentColor; stroke: none; }
 
 /* The inline slider is always visible on wide windows; never keep a blur
- * surface alive underneath it. AutoMix uses a steady state indicator. */
+ * surface alive underneath it. Keep AutoMix motion inside the icon. */
 #player .volume-popover { backdrop-filter: none; -webkit-backdrop-filter: none; }
 #player .mix-button.is-mixing,
-#player .mix-button.is-mixing svg,
-#player.automix-transition::after { animation: none; }
+#player .mix-button.is-mixing svg { animation: none; }
+#player.automix-transition::after { content: none; }
+#player .mix-glyph-handoff { visibility: hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #player #mix-btn.is-mixing .mix-glyph-idle { visibility: hidden; }
+  #player #mix-btn.is-mixing .mix-glyph-handoff { visibility: visible; }
+  #player #mix-btn.is-mixing .mix-wave-primary { animation: luma-wave-join-primary 420ms cubic-bezier(.22,.70,.20,1) 1 both; }
+  #player #mix-btn.is-mixing .mix-wave-secondary { animation: luma-wave-join-secondary 420ms cubic-bezier(.22,.70,.20,1) 1 both; }
+}
+@keyframes luma-wave-join-primary {
+  from { transform: translateY(-3px); }
+  to { transform: translateY(0); }
+}
+@keyframes luma-wave-join-secondary {
+  from { transform: translateY(3px); opacity: .65; }
+  70% { opacity: .45; }
+  to { transform: translateY(0); opacity: 0; }
+}
 
 /* Same surface hierarchy as the ivory theme, without the legacy blue glass. */
 body[data-theme="dark"] {

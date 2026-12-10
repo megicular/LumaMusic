@@ -31,3 +31,10 @@ assert.doesNotMatch(html, /class="sidebar-brand">(?:(?!<nav)[\s\S])*?id="sidebar
   'sidebar toggle must not share the narrow brand row');
 assert.match(html, /class="sidebar-bottom">(?:(?!<\/aside>)[\s\S])*?id="sidebar-toggle"/,
   'sidebar toggle belongs below the settings and theme controls');
+const foldButton=html.match(/<button id="sidebar-toggle"[^>]*>([\s\S]*?)<\/button>/);
+assert.ok(foldButton,'fold control must exist');
+assert.equal(foldButton[1].replace(/<[^>]*>/g,'').trim(),'','fold control is icon-only');
+const ivory=read('src/ivory-library.css');
+assert.match(ivory,/@media \(prefers-reduced-motion: no-preference\)/);
+assert.match(ivory,/#mix-btn\.is-mixing \.mix-wave-primary[^}]+420ms[^}]+ 1 both/);
+assert.match(ivory,/#mix-btn\.is-mixing \.mix-wave-secondary[^}]+420ms[^}]+ 1 both/);

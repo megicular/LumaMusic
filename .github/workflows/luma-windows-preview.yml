@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PREVIEW_TAG: v0.4.43-preview.4
-  OLD_SOURCE: d6be5a6b3c8bbc2babcc26f0b9b90306a324098e
+  PREVIEW_TAG: v0.4.43-preview.5
+  OLD_SOURCE: 606c6f5a770168356630feb4c4c1d3bb0c288c37
 
 jobs:
   package:
@@ -48,16 +48,39 @@ jobs:
           node tests/features/playback/native-automix.test.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           pnpm exec electron-builder --win nsis --x64 --publish never
-      - name: Build the 0.4.43-preview.3 upgrade fixture
+      - name: Verify approved icon in both Windows executables
+        working-directory: LumaMusic
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $setup = @(Get-ChildItem -LiteralPath dist -File -Filter '*Setup*.exe')
+          if ($setup.Count -ne 1) { throw 'Expected one installer' }
+          foreach ($file in @((Resolve-Path -LiteralPath 'dist/win-unpacked/Luma Music.exe').Path,$setup[0].FullName)) {
+            $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($file)
+            if ($null -eq $icon) { throw "Missing icon in $file" }
+            $image = $icon.ToBitmap()
+            try {
+              $amber = 0; $charcoal = 0
+              for ($y=0; $y -lt $image.Height; $y++) {
+                for ($x=0; $x -lt $image.Width; $x++) {
+                  $pixel = $image.GetPixel($x,$y)
+                  if ($pixel.A -lt 210) { continue }
+                  if ([Math]::Abs($pixel.R-248) -le 18 -and [Math]::Abs($pixel.G-206) -le 18 -and [Math]::Abs($pixel.B-145) -le 18) { $amber++ }
+                  if ([Math]::Abs($pixel.R-51) -le 12 -and [Math]::Abs($pixel.G-48) -le 12 -and [Math]::Abs($pixel.B-44) -le 12) { $charcoal++ }
+                }
+              }
+              if ($amber -lt 4 -or $charcoal -lt 12) { throw "C2a icon colors missing in $file" }
+              Write-Host "C2a verified in $file : amber=$amber charcoal=$charcoal"
+            } finally { $image.Dispose(); $icon.Dispose() }
+      - name: Build the 0.4.43-preview.4 upgrade fixture
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
-          $legacy = Join-Path $env:RUNNER_TEMP 'luma-0.4.43-preview.3'
+          $legacy = Join-Path $env:RUNNER_TEMP 'luma-0.4.43-preview.4'
           git worktree add --detach "$legacy" $env:OLD_SOURCE
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Set-Location (Join-Path $legacy 'LumaMusic')
           $old = Get-Content package.json -Raw | ConvertFrom-Json
-          if ($old.version -ne '0.4.43-preview.3') { throw "Wrong upgrade fixture: $($old.version)" }
+          if ($old.version -ne '0.4.43-preview.4') { throw "Wrong upgrade fixture: $($old.version)" }
           pnpm install --frozen-lockfile
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           pnpm run build:native
@@ -68,7 +91,7 @@ jobs:
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'LumaPreviewInstall'
           $profile = Join-Path $env:APPDATA 'Luma Music'
-          $oldDist = Join-Path $env:RUNNER_TEMP 'luma-0.4.43-preview.3/LumaMusic/dist'
+          $oldDist = Join-Path $env:RUNNER_TEMP 'luma-0.4.43-preview.4/LumaMusic/dist'
           $newDist = Join-Path $env:GITHUB_WORKSPACE 'LumaMusic/dist'
           $old = @(Get-ChildItem -LiteralPath $oldDist -File -Filter '*Setup*.exe')
           $new = @(Get-ChildItem -LiteralPath $newDist -File -Filter '*Setup*.exe')
@@ -118,11 +141,11 @@ jobs:
           if ($savedPreferences.dsdMode -ne 'shared' -or $savedPreferences.audioCacheLimitGb -ne 4) { throw 'First launch changed the existing DSD mode or cache limit' }
           $out = Join-Path $env:GITHUB_WORKSPACE 'release'
           New-Item -ItemType Directory -Force $out | Out-Null
-          $filename = 'Luma-Music-Setup-0.4.43-preview.4-win-x64.exe'
+          $filename = 'Luma-Music-Setup-0.4.43-preview.5-win-x64.exe'
           Copy-Item -LiteralPath $new[0].FullName -Destination (Join-Path $out $filename)
           $checksum = (& $hash (Join-Path $out $filename)).ToLowerInvariant()
           "$checksum  $filename" | Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
-          'Verified silent in-place upgrade from a freshly built 0.4.43-preview.3. Profile preserved and preview renderer loaded.' | Set-Content -LiteralPath (Join-Path $out 'Windows-upgrade-check.txt') -Encoding ascii
+          'Verified silent in-place upgrade from a freshly built 0.4.43-preview.4. Profile preserved and preview renderer loaded.' | Set-Content -LiteralPath (Join-Path $out 'Windows-upgrade-check.txt') -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: luma-windows-preview
@@ -148,6 +171,6 @@ jobs:
           set -euo pipefail
           (cd release && sha256sum -c SHA256SUMS.txt)
           gh release create "$PREVIEW_TAG" release/* \
-            --target "$GITHUB_SHA" --title "Luma Music 0.4.43 Preview 4" \
+            --target "$GITHUB_SHA" --title "Luma Music 0.4.43 Preview 5" \
             --prerelease --latest=false \
-            --notes 'Windows x64 preview: The player shows the incoming artwork, audio format, and live progress as soon as that deck leads the mix. The audio fade and final handoff timing are unchanged. The Windows upgrade check starts with a repository build of 0.4.43-preview.3 and verifies the original install path, library and settings, and first launch. The installer is unsigned. Download the Setup EXE from Assets.'
+            --notes 'Windows x64 preview: Replaces the Windows app and setup icons with the approved flat charcoal-and-amber three-bar design. Playback and other app features are unchanged. The Windows upgrade check starts with a repository build of 0.4.43-preview.4 and verifies the original install path, library and settings, and first launch. The installer is unsigned. Download the Setup EXE from Assets.'

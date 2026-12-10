@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <title>Luma Music</title>
-  <defs>
-    <linearGradient id="shell" x1="24" y1="16" x2="224" y2="242" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#38312b"/><stop offset="1" stop-color="#171614"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="81" y1="45" x2="185" y2="213" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#ffdf9c"/><stop offset=".48" stop-color="#f0bd6e"/><stop offset="1" stop-color="#bd7f3b"/>
-    </linearGradient>
-  </defs>
-  <rect x="10" y="10" width="236" height="236" rx="55" fill="url(#shell)"/>
-  <rect x="11.5" y="11.5" width="233" height="233" rx="53.5" fill="none" stroke="#73614c" stroke-width="3"/>
-  <circle cx="124" cy="132" r="76" fill="none" stroke="url(#gold)" stroke-width="15"/>
-  <path d="M74 132a50 50 0 0 1 50-50M174 132a50 50 0 0 1-50 50" fill="none" stroke="#ca9c62" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="124" cy="132" r="16" fill="#f8cd86"/>
-  <path d="M191 42c3.3 15.5 9.5 21.7 25 25-15.5 3.3-21.7 9.5-25 25-3.3-15.5-9.5-21.7-25-25 15.5-3.3 21.7-9.5 25-25Z"
-    fill="#ffdf9c" stroke="#2e2721" stroke-width="5" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect x="8" y="8" width="240" height="240" rx="53" fill="#33302C"/><path d="M84 182V100M128 182V68M172 182V128" stroke="#F8CE91" stroke-width="22" stroke-linecap="round"/></svg>

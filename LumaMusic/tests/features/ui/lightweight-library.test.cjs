@@ -41,8 +41,8 @@ assert.match(html,/id="handoff-rail"/,'render the AutoMix transition in the exis
 assert.match(html,/src="features\/automix\/handoff-visual\.js"/);
 const automix=read('src/features/automix/runtime.js');
 assert.match(automix,/handoffVisual\?\.setOutgoing/,'glow/rail visual must receive real active state');
-assert.match(automix,/setNowPlaying\(prepared\.track,quality,\{recipe:prepared\.recipe,position:continuationPosition,rhythm:prepared\.visualRhythm\?\.incoming\}\)/);
-assert.match(automix,/setNowPlaying\(prepared\.track,quality,\{recipe:prepared\.recipe,position:state\.pcmPosition,rhythm:prepared\.visualRhythm\?\.incoming\}\)/);
+assert.match(automix,/setNowPlaying\(prepared\.track,quality,\{recipe:prepared\.recipe,position:continuationPosition,rhythm:prepared\.visualRhythm\?\.incoming,continued\}\)/);
+assert.match(automix,/setNowPlaying\(prepared\.track,quality,\{recipe:prepared\.recipe,position:state\.pcmPosition,rhythm:prepared\.visualRhythm\?\.incoming,continued\}\)/);
 
 assert.match(ivory,/#mix-btn\.is-mixing::before/,'only the transition button may glow');
 assert.doesNotMatch(html,/mix-wave-secondary/,'remove the rejected two-wave button glyph');

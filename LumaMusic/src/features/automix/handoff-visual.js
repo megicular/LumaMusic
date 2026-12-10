@@ -24,9 +24,9 @@
   }
   function schedule(){if(!raf&&segment&&!document.hidden&&!reduced.matches)raf=requestAnimationFrame(draw);}
   function activate(mode,start,end,rhythm){
-    if(reduced.matches||document.hidden||!Number.isFinite(start)||!Number.isFinite(end)||end-start<.05)return;
+    if(reduced.matches||document.hidden||!Number.isFinite(start)||!Number.isFinite(end)||(mode!=='live'&&end-start<.05))return;
     width=0;duration=0;sampleAt=0;sourceRate=1;
-    segment={mode,start,end,rhythm,since:performance.now(),phasePosition:-Infinity};paintedAt=-Infinity;schedule();
+    segment={mode,start,end,rhythm,anchor:mode==='in'?end:start,since:performance.now(),phasePosition:-Infinity};paintedAt=-Infinity;schedule();
   }
   function draw(now){
     raf=0;
@@ -44,14 +44,14 @@
     const remaining=end-position;
     const amplitude=mode==='out'
       ? 3.8*smooth(elapsed/430)*smooth(remaining/.52)
-      : 3.6*smooth(elapsed/165)*(1-smooth((elapsed-280)/700));
+      : mode==='live'?3.6*smooth(elapsed/165):3.6*smooth(elapsed/165)*(1-smooth((elapsed-280)/700));
     const period=scalar(span*.48,7,21),edge=Math.min(7,span*.26);
     // Only the wave phase interpolates the native clock between its ~100ms reports.
     // The seek knob and the bounds always use the reported media position.
     const live=readPlaybackClock?.(),age=sampleAt?scalar((now-sampleAt)/1000,0,.125):0;
     const clock=Number.isFinite(live)?live:position+(playing?age*sourceRate:0);
     segment.phasePosition=Math.max(segment.phasePosition,clock);
-    const anchor=mode==='in'?end:start;
+    const anchor=segment.anchor;
     const phase=rhythmTools?.phaseAt(segment.rhythm,segment.phasePosition,anchor)??(segment.phasePosition-anchor)*Math.PI*1.25;
     const y=x=>{
       if(x<x0||x>x1)return 12;
@@ -86,6 +86,7 @@
       if(!sampleAt||advance!==0){
         if(sampleAt&&dt>.03&&dt<.34&&advance>0&&advance/dt>=.55&&advance/dt<=1.45)sourceRate=sourceRate*.55+advance/dt*.45;
         position=time;sampleAt=now;
+        if(segment?.mode==='live')segment.end=Math.max(segment.end,time);
       }
     }
     duration=Number.isFinite(total)&&total>0?total:0;
@@ -136,9 +137,15 @@
     next.decode().catch(()=>{}).then(()=>{clearTimeout(deadline);if(token===visualToken&&coverOverlay&&!coverOverlay.getAnimations().length)dissolve();});
   }
   function handoff(details,previous,incomingCover){
-    outgoing=null;stopRail();
+    outgoing=null;
     const start=Math.max(0,Number(details?.recipe?.introOffset)||0),end=Number(details?.position);
-    if(end>start)activate('in',start,end,details?.rhythm);
+    if(details?.continued&&segment?.mode==='live'){
+      segment.mode='in';segment.end=Math.max(start,end);
+      segment.since=performance.now()-165;schedule();return;
+    }
+    stopRail();
+    if(details?.live)activate('live',start,Math.max(start,end),details?.rhythm);
+    else if(end>start&&!details?.continued)activate('in',start,end,details?.rhythm);
     finishMetadata(previous,incomingCover);
   }
   function cleanup(){stopRail();clearMetadata();}

@@ -92,7 +92,7 @@ function setPlayIcon(playing) {
   syncAudioCacheActivePaths();
 }
 function setNowPlaying(track, quality=track?.quality||'—', handoff=null) {
-  const previous=window.handoffVisual?.prepareMetadata(track?.id??null,!!handoff);
+  const previous=handoff?.continued?null:window.handoffVisual?.prepareMetadata(track?.id??null,!!handoff);
   $('#now-title').textContent=track?.title||'尚未播放'; $('#now-artist').textContent=track?.artist||'从音乐库选择一首歌'; $('#quality-badge').textContent=quality;
   const playerCover=coverUrl(track,96),stageCover=coverUrl(track,1024);
   const nowCover=$('#now-cover');
@@ -287,7 +287,7 @@ function handlePcmEvent(event){
   if(!event)return;if(typeof handleNativeAutomixEvent==='function'&&handleNativeAutomixEvent(event))return;if(event.event==='progress'&&state.pcmActive){state.pcmPosition=Number(event.position)||0;state.pcmDuration=Number(event.duration)||state.pcmDuration;state.pcmProgressAt=performance.now();updateProgress();const remaining=state.pcmDuration-state.pcmPosition,recovering=typeof watchNativeAutomixStart==='function'&&watchNativeAutomixStart(event);if(!recovering&&!automix.nativeRecoveryTimer&&state.mixEnabled&&remaining<=120){if(!automix.planned&&!automix.prepared&&!automix.preparing)void prepareAutomix();else if(automix.planned&&!automix.prepared&&remaining<=45)void prewarmAutomixTransition();}}
   else if(event.event==='seeked'&&state.pcmActive){state.pcmPosition=Math.max(0,Number(event.position)||0);state.pcmDuration=Number(event.duration)||state.pcmDuration;state.pcmProgressAt=performance.now();syncVisualBeatCursor(state.pcmPosition);updateProgress();if(state.mixEnabled&&state.pcmDuration-state.pcmPosition<=120)setTimeout(async()=>{await prepareAutomix();void prewarmAutomixTransition();},80);}
   else if(event.event==='ended'&&state.pcmActive){state.pcmActive=false;state.pcmPaused=false;setPlayIcon(false);advanceAfterEnd();}
-  else if((event.event==='error'||event.event==='playback-stopped')&&state.pcmActive){state.pcmActive=false;state.pcmPaused=false;state.fallbackInFlight=false;setPlayIcon(false);toast(event.message||'原生播放已停止','error');}
+  else if((event.event==='error'||event.event==='playback-stopped')&&state.pcmActive){state.pcmActive=false;state.pcmPaused=false;state.fallbackInFlight=false;clearDominantDisplay(true);setPlayIcon(false);toast(event.message||'原生播放已停止','error');}
 }
 function next(delta=1){if(!state.queue.length)return;const index=(state.current+delta+state.queue.length)%state.queue.length;playTrack(state.queue[index]);}
 function previousOrRestart(){
@@ -315,19 +315,22 @@ function seekToPosition(value,commit=false){
   else{state.audioSeekPreview=position;if(commit){try{audio.currentTime=Math.min(Math.max(0,position),Math.max(0,total-.01));}catch(error){console.warn('Seek failed',error);} }}updateProgress();
 }
 function updateProgress(){
-  const isDsd=state.dsdActive,isPcm=state.pcmActive,total=isDsd?state.dsdDuration:isPcm?state.pcmDuration:audio.duration,current=isDsd?(state.dsdSeekPreview??state.dsdPosition):isPcm?(state.audioSeekPreview??state.pcmPosition):(state.audioSeekPreview??audio.currentTime);
-  const enabled=Number.isFinite(total)&&total>0,ratio=enabled?Math.max(0,Math.min(1,(Number(current)||0)/total)):0;
+  const display=automix.display,isDsd=state.dsdActive,isPcm=state.pcmActive;
+  const total=display?.duration??(isDsd?state.dsdDuration:isPcm?state.pcmDuration:audio.duration);
+  const current=display?.position??(isDsd?(state.dsdSeekPreview??state.dsdPosition):isPcm?(state.audioSeekPreview??state.pcmPosition):(state.audioSeekPreview??audio.currentTime));
+  const valid=Number.isFinite(total)&&total>0,enabled=valid&&!display,ratio=valid?Math.max(0,Math.min(1,(Number(current)||0)/total)):0;
   const pct=`${ratio*100}%`, elapsed=duration(current), totalTime=duration(total), time=`${elapsed} / ${totalTime}`, progress=$('#progress');
   $('#progress-fill').style.width=pct;$('#progress-knob').style.left=pct;
   if($('#time').textContent!==time){
     $('#time').textContent=time;$('#time-elapsed').textContent=elapsed;$('#time-total').textContent=totalTime;progress.setAttribute('aria-valuetext',time);
   }
   progress.tabIndex=enabled?0:-1;progress.setAttribute('aria-disabled',String(!enabled));
+  if(display)progress.title='智能过渡结束后可拖动进度';else if(progress.hasAttribute('title'))progress.removeAttribute('title');
   progress.setAttribute('aria-valuenow',String(Math.round(ratio*100)));
   window.handoffVisual?.setProgress(current,total,ratio);
 }
 
-window.handoffVisual?.bindPlaybackClock(()=>state.pcmActive||state.dsdActive?null:audio.currentTime);
+window.handoffVisual?.bindPlaybackClock(()=>state.pcmActive||state.dsdActive?null:(automix.display?.prepared?.audio||audio).currentTime);
 
 function setView(view,animate=true){
   if(view==='stage'){
@@ -336,7 +339,7 @@ function setView(view,animate=true){
     document.body.classList.add('stage-active');
     $('#visual-stage').setAttribute('aria-hidden','false');
     $('#now-cover').title='退出封面视觉舞台';$('#now-cover').setAttribute('aria-label','退出封面视觉舞台');
-    const track=currentTrack();window.stageVisual?.setCover(coverUrl(track,1024),coverUrl(track,96));
+    const track=automix.display?.prepared.track||currentTrack();window.stageVisual?.setCover(coverUrl(track,1024),coverUrl(track,96));
     window.stageVisual?.setActive(true);window.luma?.memory?.setActivity?.({stage:true});openPanel();
     $('#stage-back-btn').focus({preventScroll:true});return;
   }
@@ -482,7 +485,7 @@ function setTheme(theme,animate=true){
   if(animate&&window.LumaMotion)window.LumaMotion.transition('theme',applyTheme);else applyTheme();
 }
 async function locateCurrentTrack(){
-  const track=currentTrack();if(!track){toast('当前没有正在播放的歌曲');return;}
+  const track=automix.display?.prepared.track||currentTrack();if(!track){toast('当前没有正在播放的歌曲');return;}
   const serial=++locateRequestSerial,list=$('#track-list'),startScroll=list.scrollTop;
   state.search='';$('#search').value='';setView('all',false);
   const index=state.visible.findIndex(item=>item.id===track.id);if(index<0){toast('当前歌曲不在已加载的音乐库','error');return;}
@@ -510,7 +513,7 @@ function softTrimMemory(){
 function applyLibraryUpdate(data){
   const activeId=currentTrack()?.id,quality=$('#quality-badge').textContent;state.tracks=data.tracks||[];state.roots=data.roots||[];state.enriching=!!data.scanning;
   const byId=new Map(state.tracks.map(track=>[track.id,track]));state.queue=state.queue.map(track=>byId.get(track.id)||track);state.queueSource=state.queueSource.map(track=>byId.get(track.id)||track);state.current=activeId?state.queue.findIndex(track=>track.id===activeId):state.current;
-  state.virtualStart=-1;render();renderFolders();if($('#queue-panel').classList.contains('open'))renderQueue();if(activeId&&currentTrack())setNowPlaying(currentTrack(),quality);setLoading(false);
+  state.virtualStart=-1;render();renderFolders();if($('#queue-panel').classList.contains('open'))renderQueue();if(automix.display){const shown=automix.display.prepared.track;setNowPlaying(byId.get(shown.id)||shown,quality);}else if(activeId&&currentTrack())setNowPlaying(currentTrack(),quality);setLoading(false);
   if(data.reason==='metadata')toast('曲库标签整理完成');
 }
 

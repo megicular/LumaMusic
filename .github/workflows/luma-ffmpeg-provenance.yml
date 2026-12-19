@@ -1,0 +1,85 @@
+name: Verify redistributable Windows FFmpeg CLI
+on:
+  push:
+    branches: [release/ffmpeg-provenance]
+    paths: ['.github/workflows/luma-ffmpeg-provenance.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: FFmpeg/FFmpeg
+          ref: 64f08760e20e4b48b5278f1cc1f8829f3c198f5c
+          persist-credentials: false
+      - name: Cross-compile a standalone LGPL CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "64f08760e20e4b48b5278f1cc1f8829f3c198f5c"
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y gcc-mingw-w64-x86-64-posix nasm
+          ./configure --arch=x86_64 --target-os=mingw32 --enable-cross-compile \
+            --cross-prefix=x86_64-w64-mingw32- --cc=x86_64-w64-mingw32-gcc-posix \
+            --disable-autodetect --disable-network --disable-doc --disable-debug \
+            --disable-ffplay --disable-ffprobe --disable-gpl --disable-nonfree \
+            --disable-version3 --disable-shared --enable-static --extra-ldflags=-static
+          make -j"$(nproc)" ffmpeg.exe
+          mkdir evidence
+          cp ffmpeg.exe COPYING.LGPLv2.1 evidence/
+          git archive --format=tar.gz --prefix=ffmpeg-6.1.7/ HEAD > evidence/ffmpeg-6.1.7-corresponding-source.tar.gz
+          x86_64-w64-mingw32-objdump -p ffmpeg.exe | grep -i 'DLL Name' | tee evidence/windows-imports.txt
+          if grep -Eiq 'libgcc|libstdc|libwinpthread' evidence/windows-imports.txt; then
+            echo 'Unexpected runtime DLL dependency' >&2
+            exit 1
+          fi
+          printf '%s\n' "64f08760e20e4b48b5278f1cc1f8829f3c198f5c" > evidence/source-commit.txt
+          dpkg-query -W gcc-mingw-w64-x86-64-posix nasm > evidence/toolchain.txt
+          cp ffbuild/config.log evidence/config.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luma-ffmpeg-private-candidate
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 2
+  smoke:
+    runs-on: windows-2022
+    needs: build
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: luma-ffmpeg-private-candidate
+          path: ffmpeg
+      - name: Verify Windows runtime and decoder output
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path '.\ffmpeg\ffmpeg.exe').Path
+          function Invoke-FF {
+            & $exe @args
+            if ($LASTEXITCODE -ne 0) { throw "FFmpeg failed: $args" }
+          }
+          $license = Invoke-FF -L | Out-String
+          if ($license -notmatch 'Lesser General Public License') { throw 'Unexpected FFmpeg license' }
+          $demuxers = Invoke-FF -hide_banner -demuxers | Out-String
+          foreach ($fmt in @('dsf','iff','wav','flac','mp3')) {
+            if ($demuxers -notmatch "(?m)^\s*D\s+$fmt\b") { throw "Missing demuxer: $fmt" }
+          }
+          $decoders = Invoke-FF -hide_banner -decoders | Out-String
+          foreach ($codec in @('dsd_lsbf','dsd_msbf','dsd_lsbf_planar','dsd_msbf_planar','mp3')) {
+            if ($decoders -notmatch "(?m)^\s*A[.A-Z]{5}\s+$codec\b") { throw "Missing decoder: $codec" }
+          }
+          Invoke-FF -v error -f lavfi -i 'sine=frequency=997:sample_rate=48000:duration=2' -c:a pcm_s16le test.wav
+          Invoke-FF -v error -i test.wav -c:a flac test.flac
+          foreach ($ext in @('wav','flac')) {
+            Invoke-FF -v error -ss 0.5 -i "test.$ext" -map 0:a:0 -vn -sn -dn -ac 2 -ar 48000 -c:a pcm_f32le -f f32le "test-$ext.pcm"
+            if ((Get-Item "test-$ext.pcm").Length -ne 576000) { throw "Unexpected seek/decode length for $ext" }
+          }
+          if ((Get-FileHash 'test-wav.pcm').Hash -ne (Get-FileHash 'test-flac.pcm').Hash) { throw 'WAV and FLAC decoded differently' }
+          Invoke-FF -version
+          Get-FileHash -Algorithm SHA256 $exe

@@ -74,10 +74,10 @@ jobs:
           foreach ($codec in @('dsd_lsbf','dsd_msbf','dsd_lsbf_planar','dsd_msbf_planar','mp3')) {
             if ($decoders -notmatch "(?m)^\s*A[.A-Z]{5}\s+$codec\b") { throw "Missing decoder: $codec" }
           }
-          Invoke-FF -v error -f lavfi -i 'sine=frequency=997:sample_rate=48000:duration=2' -c:a pcm_s16le test.wav
-          Invoke-FF -v error -i test.wav -c:a flac test.flac
+          Invoke-FF -v error -f lavfi -i 'sine=frequency=997:sample_rate=48000:duration=2' '-c:a' pcm_s16le test.wav
+          Invoke-FF -v error -i test.wav '-c:a' flac test.flac
           foreach ($ext in @('wav','flac')) {
-            Invoke-FF -v error -ss 0.5 -i "test.$ext" -map 0:a:0 -vn -sn -dn -ac 2 -ar 48000 -c:a pcm_f32le -f f32le "test-$ext.pcm"
+            Invoke-FF -v error -ss 0.5 -i "test.$ext" -map 0:a:0 -vn -sn -dn -ac 2 -ar 48000 '-c:a' pcm_f32le -f f32le "test-$ext.pcm"
             if ((Get-Item "test-$ext.pcm").Length -ne 576000) { throw "Unexpected seek/decode length for $ext" }
           }
           if ((Get-FileHash 'test-wav.pcm').Hash -ne (Get-FileHash 'test-flac.pcm').Hash) { throw 'WAV and FLAC decoded differently' }

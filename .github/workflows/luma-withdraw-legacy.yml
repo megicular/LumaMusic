@@ -1,0 +1,67 @@
+name: Withdraw verified superseded Windows downloads
+on:
+  push:
+    branches: [release/ffmpeg-provenance]
+    paths: ['.github/workflows/luma-withdraw-legacy.yml']
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: luma-private-backup
+  cancel-in-progress: false
+jobs:
+  withdraw:
+    if: github.repository == 'megicular/LumaMusic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_${{ github.token }}: TOKEN
+    steps:
+      - name: Verify durable backup and restrict only previously identified downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          [ "$(gh api "$repo" --jq .private)" = true ]
+          archive=488852560
+          [ "$(gh api "$repo/releases/$archive" --jq '.draft and (.tag_name=="internal-legacy-download-backup-20261219")')" = true ]
+          gh api "$repo/releases/$archive/assets?per_page=100" > backup.json
+          [ "$(jq length backup.json)" -eq 47 ]
+          ids=(477041030 477004407 476740883 476564805 476556308 476480949)
+          artifacts=(17255615255 17247998914 16430294918 16428868700 16411402915 16399911502 16399893443 16398768245 16391927130)
+          check_backup() {
+            jq -e --arg name "$1" --arg digest "$2" 'any(.[]; .name==$name and .state=="uploaded" and .size>0 and .digest==$digest)' backup.json >/dev/null
+          }
+          for id in 16400127350 16393689047; do
+            name="actions-$id.zip"
+            aid="$(jq -r --arg name "$name" '.[] | select(.name==$name) | .id' backup.json)"
+            gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$aid" > audit.zip
+            if unzip -Z1 audit.zip | grep -Ei '\.(exe|msi|msix|appx|7z|zip)$'; then
+              echo "QA artifact $id contains binary or nested archive; original left untouched"
+            else
+              echo "QA artifact $id has no executables or nested archives by filename; original left untouched"
+            fi
+            rm audit.zip
+          done
+          for id in "${ids[@]}"; do
+            gh api "$repo/releases/$id" > release.json
+            jq -e '.prerelease and (.immutable | not) and (.assets | length == 3)' release.json >/dev/null
+            jq -r '.assets[] | [.name,.digest] | @tsv' release.json |
+              while IFS=$'\t' read -r name digest; do check_backup "release-$id-$name" "$digest"; done
+          done
+          for id in "${artifacts[@]}"; do
+            digest="$(gh api "$repo/actions/artifacts/$id" --jq '.digest // empty')"
+            [ -n "$digest" ]
+            check_backup "actions-$id.zip" "$digest"
+          done
+          for id in "${ids[@]}"; do
+            [ "$(gh api --method PATCH "$repo/releases/$id" -F draft=true --jq .draft)" = true ]
+            [ "$(gh api "$repo/releases/$id" --jq .draft)" = true ]
+            echo "Withdrew preview release $id into draft; no tag or asset deleted"
+          done
+          for id in "${artifacts[@]}"; do
+            gh api --method DELETE "$repo/actions/artifacts/$id"
+            status="$(gh api --include "$repo/actions/artifacts/$id" 2>/dev/null | sed -n '1p' || true)"
+            [[ "$status" =~ [[:space:]]404([[:space:]]|$) ]]
+            echo "Withdrew backed-up Actions package $id"
+          done

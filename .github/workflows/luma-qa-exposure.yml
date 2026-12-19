@@ -1,0 +1,50 @@
+name: Check legacy QA files for public exposure
+on:
+  push:
+    branches: [release/ffmpeg-provenance]
+    paths: ['.github/workflows/luma-qa-exposure.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'megicular/LumaMusic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Inventory QA file types and count sensitive pattern matches
+        shell: bash
+        run: |
+          set -euo pipefail
+          for id in 16400127350 16393689047; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "qa-$id.zip"
+          done
+          python3 - <<'PY'
+          from collections import Counter
+          from pathlib import Path
+          import re, zipfile
+          checks = {
+              'credential': rb'-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|(?:github_pat_|gh[pousr]_|AKIA|xox[baprs]-)[A-Za-z0-9_-]{16,}',
+              'personal-email': rb'[A-Za-z0-9_.+-]+@(?!users\.noreply\.github\.com\b|example\.com\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}',
+              'local-profile-path': rb'(?i)(?:[A-Z]:[\\/]Users[\\/]+|/home/|/Users/)(?!runner(?:admin)?[\\/]|System[\\/]|Public[\\/])[A-Za-z0-9_-]+',
+              'private-ip': rb'(?<![0-9.])(?:192\.168(?:\.[0-9]{1,3}){2}|10(?:\.[0-9]{1,3}){3}|172\.(?:1[6-9]|2[0-9]|3[01])(?:\.[0-9]{1,3}){2})(?![0-9.])'
+          }
+          for path in sorted(Path('.').glob('qa-*.zip')):
+              kinds, findings = Counter(), Counter()
+              with zipfile.ZipFile(path) as z:
+                  for entry in z.infolist():
+                      if entry.is_dir():
+                          continue
+                      ext = Path(entry.filename).suffix.lower()
+                      kinds[ext or '(none)'] += 1
+                      if ext not in {'.json','.log','.txt','.md','.csv','.jsonl'} or entry.file_size > 30000000:
+                          findings['manual review'] += 1
+                          continue
+                      data = z.read(entry)
+                      for rule, pattern in checks.items():
+                          if re.search(pattern,data):
+                              findings[rule] += 1
+              print(path.stem, 'types:', dict(kinds), 'matching files:', dict(findings))
+          PY

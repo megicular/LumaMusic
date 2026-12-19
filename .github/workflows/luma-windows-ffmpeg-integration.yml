@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: luma-windows-release-verification
+  group: luma-windows-source-backed-release-verification
   cancel-in-progress: false
 
 env:

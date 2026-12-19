@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      GH_${{ github.token }}: TOKEN
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Verify durable backup and restrict only previously identified downloads
         shell: bash

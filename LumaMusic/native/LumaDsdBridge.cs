@@ -1042,6 +1042,7 @@ namespace LumaDsdBridge
             public double LastRequestedRate = 1;
             public double LastAppliedRate = 1;
             public double LastRateProgress;
+            public long NextDisplayFrame;
         }
 
         private readonly object sync = new object();
@@ -1434,6 +1435,17 @@ namespace LumaDsdBridge
                         buffer[offset + (writtenFrames + frame) * 2 + 1] = (float)(right * limiterGain);
                     }
                     writtenFrames += transitionFrames; totalOutputFrames += transitionFrames; armed.ElapsedFrames += transitionFrames;
+                    // Frame-stamped telemetry only: audio samples and handoff timing are unchanged.
+                    // Emit only once the incoming deck has real samples and clearly leads the fade.
+                    if (incomingFrames > 0 && totalOutputFrames >= armed.NextDisplayFrame &&
+                        (armed.NextDisplayFrame != 0 || (armed.LastIncomingGain > .02 &&
+                         (outgoingFrames <= 0 || armed.LastIncomingGain >= armed.LastOutgoingGain * 1.06))))
+                    {
+                        armed.NextDisplayFrame = totalOutputFrames + Math.Max(1, sampleRate / 10);
+                        QueueEvent(totalOutputFrames, "{\"event\":\"transition-display\",\"requestId\":" + Json.Quote(armed.Request.requestId) +
+                            ",\"position\":" + armed.Incoming.PositionSeconds.ToString("0.######", CultureInfo.InvariantCulture) +
+                            ",\"duration\":" + armed.Incoming.DurationSeconds.ToString("0.######", CultureInfo.InvariantCulture) + "}");
+                    }
                     if (armed.ElapsedFrames >= durationFrames) FinishTransition(armed);
                 }
                 return writtenFrames * 2;
@@ -2086,6 +2098,8 @@ namespace LumaDsdBridge
                 double energy = 0, maxDelta = 0, previous = 0;
                 bool hasPrevious = false, finite = true;
                 List<double> handoffPositions = new List<double>();
+                int displaySwitches = 0;
+                bool displayed = false, orderedDisplay = true;
                 while (blocks++ < sampleRate / 64 * 30)
                 {
                     int read = provider.Read(buffer, 0, buffer.Length);
@@ -2101,8 +2115,15 @@ namespace LumaDsdBridge
                     foreach (string json in provider.TakeEvents(provider.TotalOutputFrames))
                     {
                         if (json.IndexOf("\"transition-start\"", StringComparison.Ordinal) >= 0) starts++;
+                        if (json.IndexOf("\"transition-display\"", StringComparison.Ordinal) >= 0 && !displayed)
+                        {
+                            displaySwitches++;
+                            displayed = true;
+                        }
                         if (json.IndexOf("\"handoff\"", StringComparison.Ordinal) >= 0)
                         {
+                            orderedDisplay = orderedDisplay && displayed;
+                            displayed = false;
                             handoffs++; handoffPositions.Add(provider.CurrentPosition);
                             if (handoffs < handoffTarget)
                             {
@@ -2117,6 +2138,7 @@ namespace LumaDsdBridge
                 foreach (double position in handoffPositions) minimumPosition = Math.Min(minimumPosition, position);
                 bool passed = handoffs == handoffTarget && starts == handoffTarget && handoffPositions.Count == handoffTarget && minimumPosition > 0.55 && finite && energy > 1e-4;
                 Emit("{\"event\":\"qa-automix\",\"passed\":" + (passed ? "true" : "false") + ",\"starts\":" + starts + ",\"handoffs\":" + handoffs +
+                    ",\"displaySwitches\":" + displaySwitches + ",\"orderedDisplay\":" + (orderedDisplay ? "true" : "false") +
                     ",\"firstPosition\":" + (handoffPositions.Count > 0 ? handoffPositions[0] : 0).ToString("0.######", CultureInfo.InvariantCulture) +
                     ",\"secondPosition\":" + (handoffPositions.Count > 1 ? handoffPositions[1] : 0).ToString("0.######", CultureInfo.InvariantCulture) +
                     ",\"minimumPosition\":" + minimumPosition.ToString("0.######", CultureInfo.InvariantCulture) +

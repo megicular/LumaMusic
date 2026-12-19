@@ -12,10 +12,13 @@ Luma Music 是一款面向 Windows 的轻量本地音乐播放器。做它的初
 - **常见本地格式**：支持 FLAC、MP3、WAV 等主流格式。DSD（DSF / DFF）在兼容播放模式下转为 PCM 输出；参与 AutoMix 时也使用 PCM。
 - **轻量本地曲库**：按专辑、歌手或文件夹浏览和播放自己的音乐。
 
-## 版本与下载
+## 下载与构建
 
-- `main` 是旧版代码所在的默认分支。
-- 界面改版位于 [`redesign/album-light-glass`](https://github.com/megicular/LumaMusic/tree/redesign/album-light-glass)，尚未合并到 `main`。
-- 试用改版可从 [0.4.43 Preview 7 发布页](https://github.com/megicular/LumaMusic/releases/tag/v0.4.43-preview.7)下载 Windows x64 安装包。它是预览版，不是正式版。
+目前已有 [0.4.43 Preview 7](https://github.com/megicular/LumaMusic/releases/tag/v0.4.43-preview.7) Windows x64 私有预览包，不是正式版。
 
-开发、构建与进阶设置请见[播放器文档](https://github.com/megicular/LumaMusic/blob/redesign/album-light-glass/LumaMusic/README.md)。
+- [播放器文档](LumaMusic/README.md)
+- [AutoMix 引擎文档](LumaAutoMixEngine/README.md)
+
+## 许可证
+
+播放器和 AutoMix 的自有代码采用 [MIT 许可证](LICENSE)。第三方组件仍按各自许可证分发，见 [第三方声明](LumaMusic/native/THIRD-PARTY-NOTICES.txt)。

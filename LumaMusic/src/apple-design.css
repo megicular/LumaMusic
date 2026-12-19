@@ -1135,8 +1135,7 @@ body[data-theme="light"] .theme-moon { display: block; }
   .track-row { grid-template-columns: 36px minmax(220px, 1fr) 132px 56px 28px; }
   .console-controls { grid-template-columns: minmax(150px, 1fr) max-content minmax(132px, 1fr); }
   .audio-player-console .now-meta { max-width: 120px; }
-  .console-modes #time,
-  .console-modes #controls-hide-btn { display: none; }
+  .console-modes #time { display: none; }
   .settings-panel { width: min(420px, calc(100vw - var(--sidebar))); }
 }
 

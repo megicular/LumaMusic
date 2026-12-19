@@ -79,7 +79,7 @@ packages:
     engines: {node: '>=18.0.0'}
 
   '@luma/automix-engine@file:vendor/luma-automix-engine-1.5.0.tgz':
-    resolution: {integrity: sha512-bcLl9obE9di0ymI3QXNojScDxROdTxVLfu77T2/QDX72ofDuz5Xg81b1drQ6Rgbg8Mc8V0jRuIKLXMn1GAV0Rg==, tarball: file:vendor/luma-automix-engine-1.5.0.tgz}
+    resolution: {integrity: sha512-i8vml6PfGZLuAFRr1kh8TqHs3PwFjlGgTCIeGjFogNuEHr9DAvIDaeOmqFw/8Qc/5tQ04pVwqwyfpTWiOlj3rQ==, tarball: file:vendor/luma-automix-engine-1.5.0.tgz}
     version: 1.5.0
     engines: {node: '>=20'}
     hasBin: true

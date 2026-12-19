@@ -2,7 +2,7 @@
   "name": "@luma/automix-engine",
   "version": "1.5.0",
   "description": "Portable AutoMix analysis, planning and execution engine for editable audio players.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
   "main": "src/index.cjs",
   "module": "src/index.mjs",

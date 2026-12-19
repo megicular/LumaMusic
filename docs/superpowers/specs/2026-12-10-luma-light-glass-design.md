@@ -1,0 +1,3 @@
+# Luma Music — album artwork and lightweight glass
+
+The owner selected the album-artwork and light-glass concept and approved its implementation. Keep the high-density song library, build an album-first gallery with a dark matte shell and a compact frosted transport, and use artwork color in the existing full-screen cover stage. Keep Chinese copy, both themes, every existing control and all playback/DSD/AutoMix behavior. Prefer a single CSS gradient over live glass, lazy cover references, no new dependencies, no changes to main or NAS. Alternative designs considered: strictly minimal library and Hi-Fi console; the selected direction keeps album art central and output status visible without crowding the library.

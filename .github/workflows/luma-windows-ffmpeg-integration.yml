@@ -1,0 +1,328 @@
+name: Build and verify the Luma Music Windows release candidate
+
+on:
+  push:
+    branches: [release/open-source]
+    paths: ['.github/workflows/luma-windows-ffmpeg-integration.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: luma-windows-source-backed-release-verification
+  cancel-in-progress: false
+
+env:
+  OLD_SOURCE: 66abf406eb466aa151836c42aaf2121c97866e1c
+
+jobs:
+  decoder-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: FFmpeg/FFmpeg
+          ref: 64f08760e20e4b48b5278f1cc1f8829f3c198f5c
+          persist-credentials: false
+      - name: Cross-compile a standalone LGPL CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "64f08760e20e4b48b5278f1cc1f8829f3c198f5c"
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y gcc-mingw-w64-x86-64-posix nasm
+          ./configure --arch=x86_64 --target-os=mingw32 --enable-cross-compile \
+            --cross-prefix=x86_64-w64-mingw32- --cc=x86_64-w64-mingw32-gcc-posix \
+            --disable-autodetect --disable-network --disable-doc --disable-debug \
+            --disable-ffplay --disable-ffprobe --disable-gpl --disable-nonfree \
+            --disable-version3 --disable-shared --enable-static --extra-ldflags=-static
+          make -j"$(nproc)" ffmpeg.exe
+          mkdir evidence
+          cp ffmpeg.exe COPYING.LGPLv2.1 evidence/
+          git archive --format=tar.gz --prefix=ffmpeg-6.1.7/ HEAD > evidence/ffmpeg-6.1.7-corresponding-source.tar.gz
+          x86_64-w64-mingw32-objdump -p ffmpeg.exe | grep -i 'DLL Name' | tee evidence/windows-imports.txt
+          if grep -Eiq 'libgcc|libstdc|libwinpthread' evidence/windows-imports.txt; then
+            echo 'Unexpected runtime DLL dependency' >&2
+            exit 1
+          fi
+          printf '%s\n' "64f08760e20e4b48b5278f1cc1f8829f3c198f5c" > evidence/source-commit.txt
+          dpkg-query -W gcc-mingw-w64-x86-64-posix nasm > evidence/toolchain.txt
+          cp ffbuild/config.log evidence/config.log
+          (cd evidence && sha256sum ffmpeg.exe > ffmpeg.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luma-ffmpeg-built-this-run
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 2
+  mp3-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Create original synthetic MP3 test input
+        run: |
+          if ! command -v ffmpeg; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          ffmpeg -v error -f lavfi -i 'sine=frequency=997:sample_rate=48000:duration=2' -c:a libmp3lame smoke.mp3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-mp3-fixture
+          path: smoke.mp3
+          retention-days: 1
+          if-no-files-found: error
+  package:
+    needs: [mp3-fixture, decoder-build]
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: luma-ffmpeg-built-this-run
+          path: pinned-decoder
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-mp3-fixture
+          path: test-audio
+      - name: Verify MP3, DSF and DFF decode on Windows
+        shell: pwsh
+        run: |
+          $decoder = (Resolve-Path 'pinned-decoder/ffmpeg.exe').Path
+          $manifest = (Get-Content 'pinned-decoder/ffmpeg.sha256' -Raw).Trim()
+          if ($manifest -notmatch '^([0-9a-f]{64})  ffmpeg\.exe$') { throw 'Invalid decoder hash manifest' }
+          $env:APPROVED_FFMPEG_SHA = $Matches[1].ToUpperInvariant()
+          "APPROVED_FFMPEG_SHA=$env:APPROVED_FFMPEG_SHA" >> $env:GITHUB_ENV
+          $license = & $decoder -L 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0 -or $license -notmatch 'Lesser General Public License') { throw 'Expected LGPL FFmpeg' }
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $decoder).Hash -ne $env:APPROVED_FFMPEG_SHA) { throw 'Wrong FFmpeg binary' }
+          python LumaMusic/tests/fixtures/make_dsd_smoke.py test-audio
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($format in @('mp3','dsf','dff')) {
+            & $decoder -v error -i "test-audio/smoke.$format" -map '0:a:0' -vn -sn -dn -ac 2 -ar 48000 '-c:a' pcm_f32le -f f32le "test-audio/$format.pcm"
+            if ($LASTEXITCODE) { throw "Decode failed for $format" }
+          }
+          @'
+          import math, struct
+          from pathlib import Path
+          for fmt in ("mp3", "dsf", "dff"):
+              payload = Path(f"test-audio/{fmt}.pcm").read_bytes()
+              assert len(payload) % 8 == 0, (fmt, len(payload))
+              left = [frame[0] for frame in struct.iter_unpack("<ff", payload)]
+              duration = 2 if fmt == "mp3" else 65536 * 8 / 2822400
+              assert abs(len(left) / 48000 - duration) < 0.025, (fmt, len(left))
+              middle = left[1200:-1200]
+              assert all(map(math.isfinite, middle)), fmt
+              rms = math.sqrt(sum(x*x for x in middle) / len(middle))
+              assert 0.02 < rms < 0.95, (fmt, rms)
+              crossings = sum(a <= 0 < b for a, b in zip(middle, middle[1:]))
+              hz = crossings * 48000 / len(middle)
+              assert abs(hz - 997) < 35, (fmt, hz)
+              print(f"{fmt}: {len(left)} frames, RMS {rms:.4f}, {hz:.1f} Hz")
+          '@ | python -
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install pnpm
+        run: npm install --global pnpm@10.15.1
+      - name: Stage distribution notices
+        working-directory: LumaMusic
+        shell: pwsh
+        run: |
+          $legal = 'build/distribution-notices'
+          New-Item -ItemType Directory -Force $legal | Out-Null
+          Copy-Item '../LICENSE' "$legal/Luma-Music-MIT.txt"
+          Copy-Item '../LumaAutoMixEngine/LICENSE' "$legal/Luma-AutoMix-MIT.txt"
+          Copy-Item 'native/THIRD-PARTY-NOTICES.txt' "$legal/Native-third-party-notices.txt"
+          Copy-Item '../pinned-decoder/COPYING.LGPLv2.1' "$legal/FFmpeg-LGPLv2.1.txt"
+          Copy-Item '../pinned-decoder/source-commit.txt' "$legal/FFmpeg-source-commit.txt"
+          Copy-Item '../pinned-decoder/ffmpeg.sha256' "$legal/FFmpeg-binary.sha256"
+          @'
+          Luma Music and Luma AutoMix are distributed under the MIT License.
+          This Windows distribution bundles a separate FFmpeg command-line executable,
+          licensed under the GNU LGPL 2.1 or later. Luma Music launches it as a separate
+          process. You can replace ffmpeg.exe with a compatible Windows x64 build.
+          The exact bundled binary is identified by FFmpeg-binary.sha256.
+          Corresponding source and build instructions are attached beside the installer
+          at https://github.com/megicular/LumaMusic/releases.
+          See Native-third-party-notices.txt for NAudio and the DSD bridge notices.
+          Electron license files are in the application installation directory.
+          '@ | Set-Content -LiteralPath "$legal/README.txt" -Encoding utf8
+          node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); (p.build.extraResources ??= []).push({from:'build/distribution-notices',to:'licenses'}); fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test and package Windows x64 release candidate
+        working-directory: LumaMusic
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $candidate = Join-Path $env:GITHUB_WORKSPACE 'pinned-decoder/ffmpeg.exe'
+          $paths = @(Get-ChildItem 'node_modules/.pnpm' -Directory -Filter 'ffmpeg-static@*' | ForEach-Object { Join-Path $_.FullName 'node_modules/ffmpeg-static/ffmpeg.exe' })
+          if (!$paths.Count) { throw 'No FFmpeg dependency path found' }
+          foreach ($path in $paths) { Copy-Item -LiteralPath $candidate -Destination $path -Force }
+          $resolved = node -p "require('ffmpeg-static')"
+          if ((Get-FileHash -LiteralPath $resolved).Hash -ne $env:APPROVED_FFMPEG_SHA) { throw 'App does not resolve approved decoder' }
+          node scripts/check-architecture.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/features/ui/handoff-rhythm.test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/features/ui/lightweight-library.test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm run build:native
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/features/playback/native-automix.test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm exec electron-builder --win nsis --x64 --publish never
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Record exact bundled FFmpeg build
+        working-directory: LumaMusic
+        run: |
+          $repoRoot = Join-Path $env:GITHUB_WORKSPACE 'release'
+          New-Item -ItemType Directory -Force $repoRoot | Out-Null
+          $ffmpeg = @(Get-ChildItem 'dist/win-unpacked/resources/app.asar.unpacked' -Recurse -File -Filter 'ffmpeg.exe')
+          if ($ffmpeg.Count -ne 1) { throw "Expected exactly one packaged FFmpeg binary, found $($ffmpeg.Count)" }
+          $info = & $ffmpeg[0].FullName -version 2>&1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $legal = & $ffmpeg[0].FullName -L 2>&1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $nodeVersion = node -p "require('ffmpeg-static/package.json').version"
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $ffmpeg[0].FullName).Hash
+          if ($sha -ne $env:APPROVED_FFMPEG_SHA) { throw 'Packaged decoder differs from Windows-tested LGPL build' }
+          $proofDir = Join-Path $repoRoot 'ffmpeg-source'
+          New-Item -ItemType Directory -Force $proofDir | Out-Null
+          foreach ($proof in @('COPYING.LGPLv2.1','ffmpeg-6.1.7-corresponding-source.tar.gz','windows-imports.txt','source-commit.txt','toolchain.txt','config.log','ffmpeg.sha256')) {
+            Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE "pinned-decoder/$proof") -Destination $proofDir
+          }
+          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE '.github/workflows/luma-windows-ffmpeg-integration.yml') -Destination $proofDir
+          @'
+          FFmpeg 6.1.7 corresponding source
+          =================================
+          This distribution uses the unmodified upstream source in the accompanying
+          source tarball. Extract the archive. On Ubuntu 24.04, install the packages in
+          toolchain.txt, then run the configure and make commands under "Cross-compile
+          a standalone LGPL CLI" in the supplied workflow. config.log records the
+          exact configuration; ffmpeg.sha256 identifies the released binary.
+          '@ | Set-Content -LiteralPath (Join-Path $proofDir 'BUILD.txt') -Encoding utf8
+          @("ffmpeg-static version: $nodeVersion","Packaged FFmpeg SHA256: $sha","",$info,"",$legal) | Set-Content -LiteralPath (Join-Path $repoRoot 'FFmpeg-build.txt') -Encoding utf8
+      - name: Verify approved icon in both Windows executables
+        working-directory: LumaMusic
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $setup = @(Get-ChildItem -LiteralPath dist -File -Filter '*Setup*.exe')
+          if ($setup.Count -ne 1) { throw 'Expected one installer' }
+          $program = (Resolve-Path -LiteralPath 'dist/win-unpacked/Luma Music.exe').Path
+          $installer = $setup[0].FullName
+          foreach ($file in @($program,$installer)) {
+            $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($file)
+            if ($null -eq $icon) { throw "Missing icon in $file" }
+            $image = $icon.ToBitmap()
+            try {
+              $amber = 0; $charcoal = 0
+              for ($y=0; $y -lt $image.Height; $y++) {
+                for ($x=0; $x -lt $image.Width; $x++) {
+                  $pixel = $image.GetPixel($x,$y)
+                  if ($pixel.A -lt 210) { continue }
+                  if ([Math]::Abs($pixel.R-248) -le 18 -and [Math]::Abs($pixel.G-206) -le 18 -and [Math]::Abs($pixel.B-145) -le 18) { $amber++ }
+                  if ([Math]::Abs($pixel.R-51) -le 12 -and [Math]::Abs($pixel.G-48) -le 12 -and [Math]::Abs($pixel.B-44) -le 12) { $charcoal++ }
+                }
+              }
+              if ($amber -lt 4 -or $charcoal -lt 12) { throw "C2a icon colors missing in $file" }
+              Write-Host "C2a verified in $file : amber=$amber charcoal=$charcoal"
+            } finally { $image.Dispose(); $icon.Dispose() }
+          }
+      - name: Build the 0.4.43-preview.7 upgrade fixture
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          $legacy = Join-Path $env:RUNNER_TEMP 'luma-0.4.43-preview.7'
+          git worktree add --detach "$legacy" $env:OLD_SOURCE
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Set-Location (Join-Path $legacy 'LumaMusic')
+          $old = Get-Content package.json -Raw | ConvertFrom-Json
+          if ($old.version -ne '0.4.43-preview.7') { throw "Wrong upgrade fixture: $($old.version)" }
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm run build:native
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm exec electron-builder --win nsis --x64 --publish never
+      - name: Verify in-place upgrade and profile preservation
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'LumaPreviewInstall'
+          $profile = Join-Path $env:APPDATA 'Luma Music'
+          $oldDist = Join-Path $env:RUNNER_TEMP 'luma-0.4.43-preview.7/LumaMusic/dist'
+          $newDist = Join-Path $env:GITHUB_WORKSPACE 'LumaMusic/dist'
+          $old = @(Get-ChildItem -LiteralPath $oldDist -File -Filter '*Setup*.exe')
+          $new = @(Get-ChildItem -LiteralPath $newDist -File -Filter '*Setup*.exe')
+          if ($old.Count -ne 1 -or $new.Count -ne 1) { throw 'Expected one installer per version' }
+          $asar = Join-Path $dir 'resources/app.asar'
+          $bridge = Join-Path $dir 'resources/app.asar.unpacked/native/LumaDsdBridge.exe'
+          $hash = { param($file) (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash }
+          function Install-Luma($installer, $arguments) {
+            $proc = Start-Process -FilePath $installer -ArgumentList $arguments -PassThru
+            if (!$proc.WaitForExit(120000)) { $proc.Kill($true); throw "Installer timed out: $installer" }
+            if ($proc.ExitCode -ne 0) { throw "Installer failed: $($proc.ExitCode)" }
+          }
+          Install-Luma $old[0].FullName "/S /D=$dir"
+          if ((& $hash $asar) -ne (& $hash (Join-Path $oldDist 'win-unpacked/resources/app.asar'))) { throw 'The old package was not installed at the test path' }
+          $original = & $hash $asar
+          New-Item -ItemType Directory -Force $profile | Out-Null
+          $library = Join-Path $profile 'library.json'
+          $settings = Join-Path $profile 'audio-preferences.json'
+          $sampleRoot = Join-Path $env:RUNNER_TEMP 'LumaTestMusic'
+          New-Item -ItemType Directory -Force $sampleRoot | Out-Null
+          @{roots=@($sampleRoot)} | ConvertTo-Json -Compress | Set-Content -LiteralPath $library -Encoding utf8NoBOM
+          '{"dsdMode":"shared","audioCacheLimitGb":4,"dsdDriver":""}' | Set-Content -LiteralPath $settings -Encoding utf8NoBOM
+          $libraryBefore = & $hash $library
+          $settingsBefore = & $hash $settings
+          # Do not pass a path: the new installer must find the existing install itself.
+          Install-Luma $new[0].FullName '/S'
+          if ((& $hash $asar) -eq $original -or (& $hash $asar) -ne (& $hash (Join-Path $newDist 'win-unpacked/resources/app.asar'))) { throw 'Upgrade did not replace the installed app in place' }
+          if (!(Test-Path -LiteralPath $bridge)) { throw 'Missing installed native audio bridge' }
+          if ((& $hash $library) -ne $libraryBefore -or (& $hash $settings) -ne $settingsBefore) { throw 'Upgrade changed the existing user profile' }
+          $installedNotices = Join-Path $dir 'resources/licenses'
+          foreach ($file in @('Luma-Music-MIT.txt','Luma-AutoMix-MIT.txt','Native-third-party-notices.txt','FFmpeg-LGPLv2.1.txt','FFmpeg-source-commit.txt','FFmpeg-binary.sha256','README.txt')) {
+            if (!(Test-Path -LiteralPath (Join-Path $installedNotices $file) -PathType Leaf)) { throw "Missing installed license notice: $file" }
+          }
+          $installedDecoder = @(Get-ChildItem (Join-Path $dir 'resources') -Recurse -File -Filter 'ffmpeg.exe')
+          if ($installedDecoder.Count -ne 1 -or (& $hash $installedDecoder[0].FullName) -ne $env:APPROVED_FFMPEG_SHA) { throw 'Installed decoder differs from verified build' }
+          $target = Join-Path $dir 'Luma Music.exe'
+          $startupLog = Join-Path $profile 'logs/startup.log'
+          $running = Start-Process -FilePath $target -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(30)
+            do {
+              Start-Sleep -Milliseconds 750
+              $ready = (Test-Path -LiteralPath $startupLog) -and (Select-String -LiteralPath $startupLog -SimpleMatch 'renderer-load-finished' -Quiet)
+            } until ($ready -or $running.HasExited -or (Get-Date) -ge $deadline)
+            if (!$ready) { throw 'The upgraded app did not finish loading' }
+          } finally {
+            if (!$running.HasExited) { $running.Kill($true); $running.WaitForExit() }
+          }
+          if ((& $hash $library) -ne $libraryBefore) { throw 'First launch changed the original library file' }
+          # The app may auto-detect a DSD driver and rewrite JSON on launch.
+          # Validate preserved, real user values, not serialization or the detected driver.
+          $savedPreferences = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+          if ($savedPreferences.dsdMode -ne 'shared' -or $savedPreferences.audioCacheLimitGb -ne 4) { throw 'First launch changed the existing DSD mode or cache limit' }
+          $out = Join-Path $env:GITHUB_WORKSPACE 'release'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item -LiteralPath $installedNotices -Destination (Join-Path $out 'licenses') -Recurse
+          $filename = 'Luma-Music-Setup-0.4.43-win-x64.exe'
+          Copy-Item -LiteralPath $new[0].FullName -Destination (Join-Path $out $filename)
+          $checksum = (& $hash (Join-Path $out $filename)).ToLowerInvariant()
+          "$checksum  $filename" | Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
+          'Verified silent in-place upgrade from a freshly built 0.4.43-preview.7. Profile preserved and renderer loaded.' | Set-Content -LiteralPath (Join-Path $out 'Windows-upgrade-check.txt') -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luma-ffmpeg-installer-private-verification
+          path: release/
+          retention-days: 2
+          if-no-files-found: error

@@ -53,6 +53,8 @@ try {
   assert.equal(report.passed, true, JSON.stringify(report));
   assert.equal(report.starts, 12);
   assert.equal(report.handoffs, 12);
+  assert.equal(report.displaySwitches, 12, 'all incoming decks report visual dominance');
+  assert.equal(report.orderedDisplay, true, 'dominance telemetry arrives before the final audio handoff');
   assert.ok(report.firstPosition > 0.65, 'second track restarted at its head');
   assert.ok(report.secondPosition > 0.55, 'third track restarted at its head');
   assert.equal(report.finite, true);

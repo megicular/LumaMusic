@@ -16,7 +16,7 @@ assert.match(runtime, /AUTOMIX_NATIVE_ARM_LEAD_SECONDS\s*=\s*45/);
 assert.match(runtime, /if\(state\.pcmActive\)\{if\(durationValue-positionValue<=AUTOMIX_NATIVE_ARM_LEAD_SECONDS\)return await armNativeAutomixPlan\(planned\);return planned;\}/);
 assert.match(runtime, /if\(!Number\.isFinite\(remaining\)\|\|remaining>AUTOMIX_NATIVE_ARM_LEAD_SECONDS\)return planned/);
 assert.match(bootstrap, /remaining<=45\)void prewarmAutomixTransition\(\)/);
-assert.match(bootstrap, /preloadStageCover\(\);/);
-assert.match(bootstrap, /stageCoverPending=stageCover;stageCoverPreload=null/);
+assert.match(bootstrap, /window\.stageVisual\?\.setActive\(true\)/);
+assert.match(bootstrap, /window\.stageVisual\?\.setCover\(stageCover,playerCover\)/);
 
 console.log('native prewarm priority tests passed');

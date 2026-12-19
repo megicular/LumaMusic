@@ -1,0 +1,67 @@
+name: Verify private backup of superseded packages
+on:
+  push:
+    branches: [release/ffmpeg-provenance]
+    paths: ['.github/workflows/luma-private-backup.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: luma-private-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.repository == 'megicular/LumaMusic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify restoration copies in unpublished draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          [ "$(gh api "$repo" --jq .private)" = true ]
+          mkdir originals verify
+          tag=internal-legacy-download-backup-20261219
+          draft="$(gh api "$repo/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\" and .draft) | .id")"
+          if [ -z "$draft" ]; then
+            draft="$(gh api --method POST "$repo/releases" -f tag_name="$tag" -f target_commitish=main -f name='Private backup of superseded Windows packages (do not publish)' -f body='Restoration copies of superseded packages. Keep this release unpublished; not for public redistribution.' -F draft=true --jq .id)"
+          fi
+          [ "$(gh api "$repo/releases/$draft" --jq .draft)" = true ]
+          for lid in 477041030 477004407 476740883 476564805 476556308 476480949; do
+            gh api "$repo/releases/$lid" > "originals/release-$lid.json"
+            jq -r '.assets[] | [.id,.name,.size,.digest] | @tsv' "originals/release-$lid.json" |
+              while IFS=$'\t' read -r aid name size digest; do
+                [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]]
+                file="originals/release-$lid-$name"
+                gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$aid" > "$file"
+                [ "$(stat -c %s "$file")" = "$size" ]
+                [ "sha256:$(sha256sum "$file" | cut -d ' ' -f1)" = "$digest" ]
+              done
+          done
+          for aid in 17255615255 17247998914 16430294918 16428868700 16411402915 16399911502 16399893443 16398768245 16391927130 16400127350 16393689047; do
+            gh api "$repo/actions/artifacts/$aid" > "originals/actions-$aid.json"
+            gh api "$repo/actions/artifacts/$aid/zip" > "originals/actions-$aid.zip"
+            unzip -tq "originals/actions-$aid.zip" >/dev/null
+            digest="$(jq -r '.digest // empty' "originals/actions-$aid.json")"
+            [ -z "$digest" ] || [ "sha256:$(sha256sum "originals/actions-$aid.zip" | cut -d ' ' -f1)" = "$digest" ]
+          done
+          (cd originals; sha256sum -- * > SHA256SUMS)
+          gh api "$repo/releases/$draft/assets?per_page=100" > existing.json
+          upload="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$draft/assets"
+          for file in originals/*; do
+            name="$(basename "$file")"
+            [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]]
+            aid="$(jq -r --arg n "$name" '.[] | select(.name==$n and .state=="uploaded") | .id' existing.json)"
+            if [ -z "$aid" ]; then
+              aid="$(gh api --method POST "$upload?name=$name" -H 'Content-Type: application/octet-stream' --input "$file" --jq '.id')"
+            fi
+            gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$aid" > "verify/$name"
+            cmp -- "$file" "verify/$name"
+            printf 'Verified %s\n' "$name"
+            rm -- "verify/$name"
+          done
+          [ "$(gh api "$repo/releases/$draft" --jq .draft)" = true ]
+          echo "Verified backup draft $draft; no originals altered"

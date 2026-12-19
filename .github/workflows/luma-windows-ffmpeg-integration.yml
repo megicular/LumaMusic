@@ -131,6 +131,31 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Install pnpm
         run: npm install --global pnpm@10.15.1
+      - name: Stage distribution notices
+        working-directory: LumaMusic
+        shell: pwsh
+        run: |
+          $legal = 'build/distribution-notices'
+          New-Item -ItemType Directory -Force $legal | Out-Null
+          Copy-Item '../LICENSE' "$legal/Luma-Music-MIT.txt"
+          Copy-Item '../LumaAutoMixEngine/LICENSE' "$legal/Luma-AutoMix-MIT.txt"
+          Copy-Item 'native/THIRD-PARTY-NOTICES.txt' "$legal/Native-third-party-notices.txt"
+          Copy-Item '../pinned-decoder/COPYING.LGPLv2.1' "$legal/FFmpeg-LGPLv2.1.txt"
+          Copy-Item '../pinned-decoder/source-commit.txt' "$legal/FFmpeg-source-commit.txt"
+          Copy-Item '../pinned-decoder/ffmpeg.sha256' "$legal/FFmpeg-binary.sha256"
+          @'
+          Luma Music and Luma AutoMix are distributed under the MIT License.
+          This Windows distribution bundles a separate FFmpeg command-line executable,
+          licensed under the GNU LGPL 2.1 or later. Luma Music launches it as a separate
+          process. You can replace ffmpeg.exe with a compatible Windows x64 build.
+          The exact bundled binary is identified by FFmpeg-binary.sha256.
+          Corresponding source and build instructions are attached beside the installer
+          at https://github.com/megicular/LumaMusic/releases.
+          See Native-third-party-notices.txt for NAudio and the DSD bridge notices.
+          Electron license files are in the application installation directory.
+          '@ | Set-Content -LiteralPath "$legal/README.txt" -Encoding utf8
+          node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); (p.build.extraResources ??= []).push({from:'build/distribution-notices',to:'licenses'}); fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test and package Windows x64 release candidate
         working-directory: LumaMusic
         env:
@@ -176,6 +201,15 @@ jobs:
             Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE "pinned-decoder/$proof") -Destination $proofDir
           }
           Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE '.github/workflows/luma-windows-ffmpeg-integration.yml') -Destination $proofDir
+          @'
+          FFmpeg 6.1.7 corresponding source
+          =================================
+          This distribution uses the unmodified upstream source in the accompanying
+          source tarball. Extract the archive. On Ubuntu 24.04, install the packages in
+          toolchain.txt, then run the configure and make commands under "Cross-compile
+          a standalone LGPL CLI" in the supplied workflow. config.log records the
+          exact configuration; ffmpeg.sha256 identifies the released binary.
+          '@ | Set-Content -LiteralPath (Join-Path $proofDir 'BUILD.txt') -Encoding utf8
           @("ffmpeg-static version: $nodeVersion","Packaged FFmpeg SHA256: $sha","",$info,"",$legal) | Set-Content -LiteralPath (Join-Path $repoRoot 'FFmpeg-build.txt') -Encoding utf8
       - name: Verify approved icon in both Windows executables
         working-directory: LumaMusic
@@ -253,6 +287,12 @@ jobs:
           if ((& $hash $asar) -eq $original -or (& $hash $asar) -ne (& $hash (Join-Path $newDist 'win-unpacked/resources/app.asar'))) { throw 'Upgrade did not replace the installed app in place' }
           if (!(Test-Path -LiteralPath $bridge)) { throw 'Missing installed native audio bridge' }
           if ((& $hash $library) -ne $libraryBefore -or (& $hash $settings) -ne $settingsBefore) { throw 'Upgrade changed the existing user profile' }
+          $installedNotices = Join-Path $dir 'resources/licenses'
+          foreach ($file in @('Luma-Music-MIT.txt','Luma-AutoMix-MIT.txt','Native-third-party-notices.txt','FFmpeg-LGPLv2.1.txt','FFmpeg-source-commit.txt','FFmpeg-binary.sha256','README.txt')) {
+            if (!(Test-Path -LiteralPath (Join-Path $installedNotices $file) -PathType Leaf)) { throw "Missing installed license notice: $file" }
+          }
+          $installedDecoder = @(Get-ChildItem (Join-Path $dir 'resources') -Recurse -File -Filter 'ffmpeg.exe')
+          if ($installedDecoder.Count -ne 1 -or (& $hash $installedDecoder[0].FullName) -ne $env:APPROVED_FFMPEG_SHA) { throw 'Installed decoder differs from verified build' }
           $target = Join-Path $dir 'Luma Music.exe'
           $startupLog = Join-Path $profile 'logs/startup.log'
           $running = Start-Process -FilePath $target -PassThru
@@ -273,6 +313,7 @@ jobs:
           if ($savedPreferences.dsdMode -ne 'shared' -or $savedPreferences.audioCacheLimitGb -ne 4) { throw 'First launch changed the existing DSD mode or cache limit' }
           $out = Join-Path $env:GITHUB_WORKSPACE 'release'
           New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item -LiteralPath $installedNotices -Destination (Join-Path $out 'licenses') -Recurse
           $filename = 'Luma-Music-Setup-0.4.43-win-x64.exe'
           Copy-Item -LiteralPath $new[0].FullName -Destination (Join-Path $out $filename)
           $checksum = (& $hash (Join-Path $out $filename)).ToLowerInvariant()

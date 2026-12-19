@@ -1,0 +1,71 @@
+name: Audit reachable public-candidate history
+on:
+  push:
+    branches: [release/ffmpeg-provenance]
+    paths: ['.github/workflows/luma-public-history-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'megicular/LumaMusic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check tracked history without printing source or matched values
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import collections, re, subprocess
+          def git(*args):
+              return subprocess.check_output(['git', *args])
+          reachable = git('rev-list','--objects','--all').splitlines()
+          entries = {}
+          for row in reachable:
+              oid, _, path = row.partition(b' ')
+              entries[oid] = path
+          checks = {
+              'private-key-header': rb'-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----',
+              'recognized-access-token': rb'(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{16,}|AIza[A-Za-z0-9_-]{35}|sk-(?:proj-)?[A-Za-z0-9_-]{32,})',
+              'credentialed-url': rb'https?://[^\s:/@]{2,50}:[^\s@/]{4,100}@[a-zA-Z0-9]',
+          }
+          checks = {k:re.compile(v) for k,v in checks.items()}
+          meta = subprocess.check_output(['git','cat-file','--batch-check'],input=b'\n'.join(entries)+b'\n')
+          hits, bins = collections.Counter(), collections.Counter()
+          text_count = 0
+          for row in meta.splitlines():
+              oid,typ,size = row.split()
+              path = entries[oid].lower()
+              if typ not in (b'blob',b'commit',b'tag'):
+                  continue
+              if int(size)>2000000:
+                  bins['over-2MB']+=1
+                  print('manual-review-large',oid.decode(),int(size))
+                  continue
+              data = git('cat-file',typ.decode(),oid.decode())
+              if b'\0' in data:
+                  if data.startswith(b'MZ') or path.endswith((b'.exe',b'.dll',b'.msi')):
+                      bins['native']+=1
+                      print('manual-review-native',oid.decode(),int(size))
+                  elif path.endswith((b'.zip',b'.tgz',b'.gz',b'.7z',b'.rar')):
+                      bins['archive']+=1
+                      print('manual-review-archive',oid.decode(),int(size))
+                  else:
+                      bins['other-binary']+=1
+                  continue
+              text_count+=1
+              for rule,pat in checks.items():
+                  if pat.search(data):
+                      hits[rule]+=1
+                      print('needs-review',rule,oid.decode())
+              if re.search(rb'(^|/)(?:\.env(?:\.[^/]+)?|credentials[^/]*|id_(?:rsa|ed25519)|.*\.(?:p12|pfx|key|pem))$',path) and not path.endswith((b'.example',b'.sample',b'.template')):
+                  hits['sensitive-filename']+=1
+                  print('needs-review','sensitive-filename',oid.decode())
+          print('text and Git metadata objects checked:',text_count)
+          print('binary object counts:',dict(bins))
+          print('pattern counts:',dict(hits))
+          PY

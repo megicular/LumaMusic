@@ -1,0 +1,85 @@
+name: Stage verified Luma Music release without publishing
+on:
+  push:
+    branches: [release/ffmpeg-provenance]
+    paths: ['.github/workflows/luma-stage-release.yml']
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: luma-private-backup
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'megicular/LumaMusic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify the new release, stage a draft, and retire the last superseded artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          [ "$(gh api "$repo" --jq .private)" = true ]
+          head=4442adc915591095697f501e2549f7402495f318
+          jq -e --arg sha "$head" '.conclusion=="success" and .head_sha==$sha' <(gh api "$repo/actions/runs/50458598098") >/dev/null
+          jq -e '.name=="luma-ffmpeg-installer-private-verification" and .workflow_run.id==50458598098 and (.expired|not)' <(gh api "$repo/actions/artifacts/17298132491") >/dev/null
+          gh api "$repo/actions/artifacts/17298132491/zip" > verified.zip
+          unzip -tq verified.zip >/dev/null
+          unzip -q verified.zip -d verified
+          (cd verified; sha256sum -c SHA256SUMS.txt)
+          mkdir stage
+          cp verified/*.exe verified/SHA256SUMS.txt verified/Windows-upgrade-check.txt verified/FFmpeg-build.txt stage/
+          cp -R verified/licenses stage/licenses
+          cp -R verified/ffmpeg-source stage/ffmpeg-source
+          (cd stage; zip -qr Luma-Music-0.4.43-third-party-notices.zip licenses; zip -qr Luma-Music-0.4.43-FFmpeg-corresponding-source.zip ffmpeg-source)
+          mv stage/ffmpeg-source/ffmpeg-6.1.7-corresponding-source.tar.gz stage/
+          archive=488852560
+          [ "$(gh api "$repo/releases/$archive" --jq .draft)" = true ]
+          function copy_verified() {
+            local draft="$1" file="$2" name aid
+            name="$(basename "$file")"
+            [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]]
+            [ "$(gh api "$repo/releases/$draft" --jq .draft)" = true ]
+            aid="$(gh api "$repo/releases/$draft/assets?per_page=100" --jq ".[] | select(.name==\"$name\" and .state==\"uploaded\") | .id")"
+            if [ -z "$aid" ]; then
+              aid="$(gh api --method POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$draft/assets?name=$name" -H 'Content-Type: application/octet-stream' --input "$file" --jq .id)"
+            fi
+            gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$aid" > check-download
+            cmp -- "$file" check-download
+            rm check-download
+            echo "Verified staged asset $name"
+          }
+          old=17298301191
+          gh api "$repo/actions/artifacts/$old" > "actions-$old.json"
+          jq -e '.name=="luma-windows-release-verification" and .workflow_run.id==50458533560 and (.expired|not)' "actions-$old.json" >/dev/null
+          gh api "$repo/actions/artifacts/$old/zip" > "actions-$old.zip"
+          unzip -tq "actions-$old.zip" >/dev/null
+          digest="$(jq -r '.digest // empty' "actions-$old.json")"
+          [ -z "$digest" ] || [ "sha256:$(sha256sum "actions-$old.zip" | cut -d ' ' -f1)" = "$digest" ]
+          sha256sum "actions-$old.json" "actions-$old.zip" > "actions-$old.SHA256SUMS"
+          for file in "actions-$old.json" "actions-$old.zip" "actions-$old.SHA256SUMS"; do copy_verified "$archive" "$file"; done
+          gh api --method DELETE "$repo/actions/artifacts/$old"
+          status="$(gh api --include "$repo/actions/artifacts/$old" 2>/dev/null | sed -n '1p' || true)"
+          [[ "$status" =~ [[:space:]]404([[:space:]]|$) ]]
+          echo "Verified last legacy artifact withdrawn"
+          cat > notes.md <<'EOF'
+          ## Luma Music 0.4.43
+          轻量化 Windows 本地音乐播放器，带 AutoMix 智能过渡，支持 FLAC、MP3、WAV 和 DSD（转换为 PCM 播放）。
+          Lightweight local Windows music player with intelligent AutoMix transitions. Supports FLAC, MP3, WAV, and DSD decoded to PCM.
+
+          Windows x64 installer is unsigned. In-place upgrade from Preview 7 was verified with library and settings retained.
+          Windows x64 安装包未签名；已验证覆盖安装 Preview 7 可保留曲库和设置。
+
+          Luma Music and Luma AutoMix are MIT-licensed. The installer uses a standalone FFmpeg command-line executable under LGPL 2.1 or later. Download its exact corresponding source and build instructions alongside the installer. Other third-party notices are bundled and attached.
+          播放器和 AutoMix 采用 MIT；独立 FFmpeg 程序采用 LGPL 2.1 或更新版本，对应源代码与构建说明随安装包提供。
+          EOF
+          draft="$(gh api "$repo/releases?per_page=100" --jq '.[] | select(.tag_name=="v0.4.43" and .draft) | .id')"
+          if [ -z "$draft" ]; then
+            draft="$(gh api --method POST "$repo/releases" -f tag_name=v0.4.43 -f target_commitish="$head" -f name='Luma Music 0.4.43' -f body="$(cat notes.md)" -F draft=true --jq .id)"
+          fi
+          [ "$(gh api "$repo/releases/$draft" --jq '.draft and (.tag_name=="v0.4.43")')" = true ]
+          for file in stage/*; do [ ! -f "$file" ] || copy_verified "$draft" "$file"; done
+          echo "Verified release draft $draft remains unpublished"

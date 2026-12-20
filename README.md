@@ -2,7 +2,7 @@
 
 A lightweight local music player for Windows with smart track transitions powered by AutoMix.
 
-[简体中文](#简体中文) · [Windows Preview 7](https://github.com/megicular/LumaMusic/releases/tag/v0.4.43-preview.7)
+[简体中文](#简体中文) · [Download for Windows x64](https://github.com/megicular/LumaMusic/releases/latest)
 
 ## 简体中文
 
@@ -14,7 +14,7 @@ Luma Music 是一款面向 Windows 的轻量本地音乐播放器。做它的初
 
 ## 下载与构建
 
-目前已有 [0.4.43 Preview 7](https://github.com/megicular/LumaMusic/releases/tag/v0.4.43-preview.7) Windows x64 私有预览包，不是正式版。
+前往 [最新正式版](https://github.com/megicular/LumaMusic/releases/latest)，在 Assets（下载文件）中选择 Windows x64 安装包（`Luma-Music-Setup-*-win-x64.exe`）。
 
 - [播放器文档](LumaMusic/README.md)
 - [AutoMix 引擎文档](LumaAutoMixEngine/README.md)
